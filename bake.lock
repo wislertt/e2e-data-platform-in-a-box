@@ -1,0 +1,113 @@
+version = 1
+revision = 1
+
+[managed-content.".github/workflows/cd.yml"]
+template = "bakelib.spaces.github_actions:cd.yml"
+hash = "sha256:88c76ca53786613df552b08a8f5771ef191514d3a2f14d0ea08903a8713ae217"
+
+[managed-content.".github/workflows/ci.yml"]
+template = "bakelib.spaces.github_actions:ci.yml"
+hash = "sha256:51d839328e2599ef1a63132c6c9b444d6c27ae4e75bd73d8b4a1b07f082d0467"
+
+[managed-content.".github/workflows/lint.yml"]
+template = "bakelib.spaces.github_actions:lint.yml"
+hash = "sha256:601d46c657a81fd58e52c2cdc3d397b5cfa9f78ffc38240c9427adcb3a341650"
+
+[managed-content.".github/workflows/semantic-pull-request.yml"]
+template = "bakelib.spaces.github_actions:semantic-pull-request.yml"
+hash = "sha256:77e096e5eb29146a6d01da24a402bfb2aa60a19a777665e7190207ffdaeef663"
+
+[managed-content.".github/workflows/test.yml"]
+template = "bakelib.spaces.github_actions:test.yml"
+hash = "sha256:e29851d6bfe28d64536d2f93f13ce76778ff206d854483be2537b8b94e3de0ed"
+editable.python_versions = "['3.15']"
+editable.test_os = "ubuntu-latest"
+
+[managed-content.".gitignore"]
+template = "bakelib.spaces.base:gitignore"
+hash = "sha256:80c93fd43cd2f9a984be665a8c95b6b75528d34c90ab86daadcff7063af7ef8d"
+
+[managed-content.".pre-commit-config.yaml"]
+template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"
+hash = "sha256:704b7f4767a3e7b3a0f4d8357788ff49437e557d9a6fb250c47f15c39ad011d0"
+
+[managed-content.".releaserc.mjs"]
+template = "bakelib.spaces.github_actions:releaserc.mjs"
+hash = "sha256:de4828af972e58d6457ce582243c9624989d0b8b4f1fc789edf53ac16cfc75f8"
+
+[managed-content.".tracker/active/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/archive/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/backlog/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content.".tracker/state/retro/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."AGENTS.md"]
+template = "bakelib.factories:agents.md"
+hash = "sha256:20871e6d6ff6cbb3a67df00b129c06a3630f0fa7a7b0107438f4a9f58a2ac317"
+editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
+
+[managed-content."CODING_STANDARDS.md"]
+template = "bakelib.factories:coding-standards.md"
+hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
+
+[managed-content."CONTRIBUTING.md"]
+template = "bakelib.factories:contributing.md"
+hash = "sha256:57d96e4e7ad1c2c17db802f07d6bd6221f461a0826edb927e20f55a3c81398a3"
+
+[managed-content."GLOSSARY-MAP.md"]
+template = "bakelib.factories:glossary-map.md"
+hash = "sha256:648d006bf657454c83c9f8d51f41072b833efadf8e28c84c3b632bfcdf2c9252"
+
+[managed-content."docs/adr/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."docs/agents/debrief.md"]
+template = "bakelib.factories:debrief.md"
+hash = "sha256:638732b8f17778a8c5ba697f73aacd5f3f501266dcc5b154594d73aeb0d25fb6"
+
+[managed-content."docs/agents/domain.md"]
+template = "bakelib.factories:domain.md"
+hash = "sha256:1744129badaab7f2373e7c33fa7da2689dfbad57b74c27dbe4e545e96908b3f2"
+
+[managed-content."docs/agents/issue-tracker.md"]
+template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
+hash = "sha256:620380f1a7e585fe88c1a945a333eeecab58616c319225bbececa3e18372b28e"
+
+[managed-content."docs/agents/pstack/LICENSE.md"]
+template = "bakelib.factories:pstack-license.md"
+hash = "sha256:66286273b197099858f560104bb365e0c6e1ce989115f8a01832feace035b70e"
+
+[managed-content."docs/agents/pstack/comment-sicko.md"]
+template = "bakelib.factories:comment-sicko.md"
+hash = "sha256:f39849de0a2f20c482e56c17f46ee17ba94bd831ce42da214a2bbfe524cb1edb"
+
+[managed-content."docs/agents/pstack/unslop.md"]
+template = "bakelib.factories:unslop.md"
+hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
+
+[managed-content."docs/agents/steering.md"]
+template = "bakelib.factories:steering.md"
+hash = "sha256:4f826aea05894c3d9a99a5c407a9048a7270990d44bdad82294a3361106c5f02"
+
+[managed-content."docs/agents/triage-labels.md"]
+template = "bakelib.factories.tracker:local-markdown-triage-labels.md"
+hash = "sha256:f3f19cb3adcfd8c31c24b0372b4ce9d5da92cee289b7ed8b9164000c02fcd554"
+
+[managed-content."docs/reference/.gitkeep"]
+template = "bakelib.factories:gitkeep"
+hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
+
+[managed-content."oxfmt.config.ts"]
+template = "bakelib.spaces.base:oxfmt-config.ts"
+hash = "sha256:c3d0dac7c08a570c3167e70186e3276b2587b6a3ced5f794c1efc33d93ffbba3"

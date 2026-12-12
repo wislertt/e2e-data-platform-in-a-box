@@ -1,0 +1,43 @@
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+BAKEFILE = Path(__file__).parent.parent / "bakefile.py"
+
+
+def load_bakefile() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("bakefile_under_test", BAKEFILE)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    # pydantic looks up generic bakebook classes by their module
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        del sys.modules[spec.name]
+    return module
+
+
+@pytest.fixture(autouse=True)
+def no_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("ENV", raising=False)
+
+
+def test_env_defaults_to_d() -> None:
+    assert str(load_bakefile().bakebook.env) == "d"
+
+
+@pytest.mark.parametrize("env", ["d", "n", "p"])
+def test_env_selects_its_bakebook(monkeypatch: pytest.MonkeyPatch, env: str) -> None:
+    monkeypatch.setenv("ENV", env)
+    assert str(load_bakefile().bakebook.env) == env
+
+
+def test_env_outside_the_set_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ENV", "dev")
+    with pytest.raises(ValueError, match="No bakebook found with env='dev'"):
+        load_bakefile()
