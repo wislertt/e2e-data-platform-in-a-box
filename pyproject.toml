@@ -7,6 +7,7 @@ classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.15"
 dependencies = [
   "bakefile[lib]>=0.0.105",
+  "bakelib-next",
   "boto3>=1.43.0",
   "botocore>=1.43.0",
   "pyarrow>=26.0.1",
@@ -25,6 +26,8 @@ dev = [
 ]
 
 [tool.deptry]
+# deptry's default exclude covers only the root tests/
+extend_exclude = ["bakelib_next/tests"]
 known_first_party = ["undercurrents"]
 
 [tool.deptry.package_module_name_map]
@@ -46,3 +49,9 @@ import-not-found = "ignore"
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+bakelib-next = { workspace = true }
+
+[tool.uv.workspace]
+members = ["bakelib_next"]

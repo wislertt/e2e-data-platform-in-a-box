@@ -47,7 +47,7 @@ GitHub settings as code
 `bakelib_next`
 
 13. As the developer, I want `bakelib_next` code to hard-code nothing project-specific, so that it ports to bakefile without edits.
-14. As the developer, I want a lint check that fails when `bakelib_next` imports this repo's own code, so that the one-way boundary holds without relying on review.
+14. Dropped by decision: no lint check guards the `bakelib_next` import boundary; it stays a convention.
 15. As the developer, I want `bakelib_next` tests to live inside it, so that they move with the code when it ports.
 16. As the developer, I want `bakelib_next` to be a local package in a uv workspace, so that porting means moving the folder and changing the import.
 
@@ -139,7 +139,7 @@ Repo
 
 `bakelib_next`
 
-- A local uv workspace package at the repo root, imported as `bakelib_next`. Rules: generic only (all project values as parameters); imports only `bake` and `bakelib` (import-linter); tests inside it; a stable module ports to bakefile as its own PR, then is deleted here and the bakefile pin bumped.
+- A local uv workspace package at the repo root, imported as `bakelib_next`. Rules: generic only (all project values as parameters); tests inside it; a stable module ports to bakefile as its own PR, then is deleted here and the bakefile pin bumped. By convention, it imports only `bake`, `bakelib` and its own dependencies, never this repo's code; no lint check enforces it.
 - P0 modules: the GitHub settings task (labels, rulesets, Pages in `gh-pages` branch mode, environments, approval on `p`; idempotent, dry run) and the archived-repo check.
 
 Version spike

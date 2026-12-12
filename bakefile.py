@@ -20,6 +20,14 @@ from bakelib import (
 )
 from bakelib.bakebooks.environ.base import EnvPriorityOrderType
 from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib_next.github_settings import (
+    Environment,
+    GitHubSettings,
+    GitHubSettingsSpace,
+    Label,
+    Pages,
+    Ruleset,
+)
 
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.images import (
@@ -34,6 +42,51 @@ from undercurrents.platform.stages.site import stage as site_stage
 from undercurrents.platform.stores.protocol import ObjectStoreName
 
 IMAGES_ENV_FILE = VERSIONS_FILE.parent / ".env.images"
+
+SQUASH_PULL_REQUEST = {
+    "type": "pull_request",
+    "parameters": {
+        "allowed_merge_methods": ["squash"],
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": False,
+        "require_code_owner_review": False,
+        "require_last_push_approval": False,
+        "required_review_thread_resolution": False,
+    },
+}
+
+GITHUB_SETTINGS = GitHubSettings(
+    repo="wislertt/e2e-data-platform-in-a-box",
+    labels=[
+        Label("deploy-d", "0e8a16", "Deploy this PR to d and hold d's env lock"),
+        Label("deploy-n", "fbca04", "Deploy this PR to n and hold n's env lock"),
+        Label("deploy-p", "d93f0b", "Deploy this PR to p and hold p's env lock"),
+        Label("pre-release", "5319e7", "Give this PR a zerv pre-release version"),
+    ],
+    rulesets=[
+        Ruleset(
+            "main",
+            include=["refs/heads/main"],
+            rules=[
+                {"type": "deletion"},
+                {"type": "non_fast_forward"},
+                SQUASH_PULL_REQUEST,
+            ],
+        ),
+        # no deletion rule: develop is deleted and recreated from main at each milestone
+        Ruleset(
+            "develop",
+            include=["refs/heads/develop"],
+            rules=[{"type": "non_fast_forward"}, SQUASH_PULL_REQUEST],
+        ),
+    ],
+    pages=Pages(branch="gh-pages"),
+    environments=[
+        Environment("d"),
+        Environment("n"),
+        Environment("p", reviewers=["wislertt"]),
+    ],
+)
 
 
 class Stage(StrEnum):
@@ -61,6 +114,7 @@ class RootBakebook(
     PreCommitSpace,
     LocalMarkdownTrackerFactory,
     BaseFactory,
+    GitHubSettingsSpace,
     EnvBakebook[PlatformEnv],
 ):
     bake_manage_content = True
@@ -151,6 +205,9 @@ class RootBakebook(
         """Run the object store conformance suite against OBJECT_STORE on a throwaway platform core."""
         self._python_run("uv run pytest tests/conformance -v")
 
+    def _get_github_settings(self) -> GitHubSettings:
+        return GITHUB_SETTINGS
+
     def platform(self) -> Platform:
         """The platform core, with its images env file written for the current IMAGE_REGISTRY."""
         self.images_env(output=IMAGES_ENV_FILE)
@@ -163,7 +220,7 @@ class RootBakebook(
     def test(self, durations: params.DurationsOption = None) -> None:
         # no package code yet, so coverage has nothing to measure
         self._test(
-            tests_paths="tests/",
+            tests_paths=["tests/", "bakelib_next/tests/"],
             coverage_report=False,
             durations=durations,
             # need Docker and minutes; `bake conformance` and `uv run pytest tests/e2e` run them

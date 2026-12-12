@@ -6,6 +6,12 @@ resolution-markers = [
     "platform_python_implementation == 'PyPy'",
 ]
 
+[manifest]
+members = [
+    "bakelib-next",
+    "e2e-data-platform-in-a-box",
+]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
@@ -54,6 +60,17 @@ lib = [
     { name = "tenacity" },
     { name = "zerv-version" },
 ]
+
+[[package]]
+name = "bakelib-next"
+version = "0.0.0"
+source = { editable = "bakelib_next" }
+dependencies = [
+    { name = "bakefile", extra = ["lib"] },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" }]
 
 [[package]]
 name = "beautysh"
@@ -347,6 +364,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bakefile", extra = ["lib"] },
+    { name = "bakelib-next" },
     { name = "boto3" },
     { name = "botocore" },
     { name = "pyarrow" },
@@ -367,6 +385,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" },
+    { name = "bakelib-next", editable = "bakelib_next" },
     { name = "boto3", specifier = ">=1.43.0" },
     { name = "botocore", specifier = ">=1.43.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },

@@ -271,10 +271,10 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
 
 - Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, managed `ci.yml` and `cd.yml`.
 - Each leaf folder of the tree is a SubBakebook with its own environment; `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
-- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down` and `conformance`.
+- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance` and `github-settings`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
-    2. Imports only `bake` and `bakelib`, never this repo's code (import-linter enforces it).
+    2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
     3. Its own tests, inside the folder, so they move with it.
     4. A local package in a uv workspace, imported as `bakelib_next`, so porting is moving the folder and changing the import.
     5. A stable module moves to bakefile as its own PR; after the release, it is deleted here and the bakefile pin bumped.

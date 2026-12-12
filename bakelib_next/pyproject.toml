@@ -1,0 +1,11 @@
+[project]
+name = "bakelib-next"
+version = "0.0.0"
+description = "Generic bake code meant to port to bakefile's bakelib."
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.15"
+dependencies = ["bakefile[lib]>=0.0.105"]
+
+[build-system]
+requires = ["uv_build>=0.11.0,<0.14"]
+build-backend = "uv_build"
