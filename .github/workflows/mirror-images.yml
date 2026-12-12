@@ -1,21 +1,15 @@
 name: mirror-images
 
 on:
-    push:
-        branches: [main]
-        paths: [undercurrents/platform/images.yaml]
-    pull_request:
-        paths: [undercurrents/platform/images.yaml]
-    schedule:
-        - cron: "0 2 * * 1"
-    workflow_dispatch:
+    workflow_call:
+        secrets:
+            DOCKERHUB_USERNAME:
+                required: false
+            DOCKERHUB_TOKEN:
+                required: false
 
 permissions:
     contents: read
-
-concurrency:
-    group: mirror-images
-    cancel-in-progress: false
 
 defaults:
     run:
@@ -31,6 +25,11 @@ jobs:
         permissions:
             contents: read
             packages: write # push the mirrored images to GHCR
+        # every PR and main run copies to the same GHCR packages, so runs queue instead of replacing each other
+        concurrency:
+            group: mirror-images
+            cancel-in-progress: false
+            queue: max
         steps:
             - name: checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,8 +52,6 @@ jobs:
               run: crane auth login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
 
             - name: login-docker-hub
-              # a read-only pull token, so a repository secret; an environment would gate the schedule
-              # jactionlint ignore=secrets-outside-env
               env:
                   DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
                   DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

@@ -2,22 +2,10 @@ name: compat
 
 # Only the primary store runs the daily chain and produces fixtures, so this run keeps nothing.
 on:
-    pull_request:
-        paths:
-            - undercurrents/platform/**
-            - tests/conformance/**
-            - tests/e2e/**
-            - .github/workflows/compat.yml
-    schedule:
-        - cron: "0 4 * * 1"
-    workflow_dispatch:
+    workflow_call:
 
 permissions:
     contents: read
-
-concurrency:
-    group: compat-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: true
 
 defaults:
     run:

@@ -1,15 +1,17 @@
 # managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: ci
 
-# no run-wide concurrency: it would cancel a running deploy; test and lint carry their own
-# jactionlint ignore=concurrency-limits
 on:
     pull_request:
-        # labeled: adding a deploy-<env> label starts the deploy without a new push
-        types: [opened, synchronize, reopened, labeled]
+        types: [opened, synchronize, reopened]
 
 permissions:
     contents: read
+
+concurrency:
+    group: ci-caller-${{ github.event.pull_request.number || github.ref }}
+    # a deploy pushes p's state, then the site; a cancel between the two leaves them out of step
+    cancel-in-progress: false
 
 jobs:
     # ====================================================
@@ -20,7 +22,7 @@ jobs:
         permissions:
             contents: read
             pull-requests: read # read the pre-release label of the pull request
-        uses: wislertt/zerv/.github/workflows/shared-check-pr-label-and-branch.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-check-pr-label-and-branch.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             target_label: "pre-release"
             branch_prefixes: '["release/"]'
@@ -29,7 +31,7 @@ jobs:
     zerv-versioning:
         name: zerv-versioning
         needs: check-pre-release
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             schema: >-
                 ${{ (needs.check-pre-release.outputs.is_valid == 'true'
@@ -42,7 +44,7 @@ jobs:
         if: ${{ needs.check-pre-release.outputs.is_valid == 'true' }}
         permissions:
             contents: write # push the pre-release tag
-        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             tags: '["${{ fromJson(needs.zerv-versioning.outputs.versions).v_semver }}"]'
 
@@ -53,17 +55,30 @@ jobs:
     # ====================================================
     test:
         uses: $/.github/workflows/test.yml
-        concurrency:
-            group: ci-test-${{ github.event.pull_request.number || github.ref }}
-            cancel-in-progress: true
 
     lint:
         uses: $/.github/workflows/lint.yml
-        concurrency:
-            group: ci-lint-${{ github.event.pull_request.number || github.ref }}
-            cancel-in-progress: true
 
     # additional jobs
+    mirror-images:
+        name: mirror-images
+        permissions:
+            contents: read
+            packages: write # push the mirrored images to GHCR
+        uses: $/.github/workflows/mirror-images.yml
+        # a read-only pull token, so a repository secret; an environment would gate the schedule
+        # jactionlint ignore=secrets-outside-env
+        secrets:
+            DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+            DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    compat:
+        name: compat
+        needs: mirror-images
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/compat.yml
 
     # ====================================================
     # Deployment with environment
@@ -72,57 +87,29 @@ jobs:
         name: check-deploy-env-labels
         permissions:
             pull-requests: read # read the deploy-* labels of the pull request
-        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             prefix: "deploy-"
 
     # additional jobs
-    deploy-d:
-        name: deploy-d
-        needs: check-deploy-env-labels
-        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}
+    deploy:
+        name: deploy-${{ matrix.env }}
+        needs: [check-deploy-env-labels, mirror-images]
+        if: ${{ needs.check-deploy-env-labels.outputs.labels != '{}' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - { env: d, label: deploy-d }
+                    - { env: n, label: deploy-n }
+                    - { env: p, label: deploy-p }
         permissions:
-            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
+            contents: write # the zerv env lock is a git ref; the site goes to gh-pages and p's state to the state release
             packages: read # pull the mirrored images from GHCR
-        # never cancelled: a deploy stopped mid-run can push the state but not the site
-        concurrency:
-            group: deploy-d-${{ github.event.pull_request.number || github.ref }}
-            cancel-in-progress: false
         uses: $/.github/workflows/deploy-env.yml
         with:
-            env: d
+            env: ${{ matrix.env }}
+            enabled: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)[matrix.label] != null }}
             # the ref shared-pr-unlock.yml releases when the PR closes or loses the label
-            lock_key_owner: ${{ github.ref }}
-            unlock_after_deploy: false
-
-    deploy-n:
-        name: deploy-n
-        needs: check-deploy-env-labels
-        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}
-        permissions:
-            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
-            packages: read # pull the mirrored images from GHCR
-        concurrency:
-            group: deploy-n-${{ github.event.pull_request.number || github.ref }}
-            cancel-in-progress: false
-        uses: $/.github/workflows/deploy-env.yml
-        with:
-            env: n
-            lock_key_owner: ${{ github.ref }}
-            unlock_after_deploy: false
-
-    deploy-p:
-        name: deploy-p
-        needs: check-deploy-env-labels
-        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}
-        permissions:
-            contents: write # the zerv env lock is a git ref; the site goes to gh-pages and the state to the state release
-            packages: read # pull the mirrored images from GHCR
-        concurrency:
-            group: deploy-p-${{ github.event.pull_request.number || github.ref }}
-            cancel-in-progress: false
-        uses: $/.github/workflows/deploy-env.yml
-        with:
-            env: p
             lock_key_owner: ${{ github.ref }}
             unlock_after_deploy: false

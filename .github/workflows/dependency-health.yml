@@ -1,16 +1,10 @@
 name: dependency-health
 
 on:
-    schedule:
-        - cron: "0 3 * * 1"
-    workflow_dispatch:
+    workflow_call:
 
 permissions:
     contents: read
-
-concurrency:
-    group: dependency-health
-    cancel-in-progress: false
 
 defaults:
     run:

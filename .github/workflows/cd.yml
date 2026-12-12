@@ -6,12 +6,16 @@ on:
         branches:
             - main
     workflow_dispatch:
+    schedule:
+        # weekly: compat, mirror catch-up, stage measurement, dependency health
+        - cron: "0 4 * * 1"
 
 permissions:
     contents: read
 
 concurrency:
     group: cd-caller-${{ github.ref }}
+    # a deploy pushes p's state, then the site; a cancel between the two leaves them out of step
     cancel-in-progress: false
 
 jobs:
@@ -24,7 +28,7 @@ jobs:
             contents: write # push the release tag and the GitHub release
             issues: write # comment on the issues a release resolves
             pull-requests: write # comment on the pull requests a release includes
-        uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-semantic-release.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             allowed_workflow_dispatch_branches: '["main"]'
             fail_on_invalid_workflow_dispatch_ref: true
@@ -33,7 +37,7 @@ jobs:
         name: zerv-versioning
         needs: semantic-release
         if: ${{ needs.semantic-release.outputs.is_valid_semantic_release == 'true' }}
-        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-zerv-versioning.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
 
     create-version-prefix-tags:
         name: create-version-prefix-tags
@@ -41,7 +45,7 @@ jobs:
         if: ${{ needs.semantic-release.outputs.new_release_published == 'true' }}
         permissions:
             contents: write # push the version prefix tags
-        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-create-tags.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             tags: >-
                 [
@@ -61,3 +65,65 @@ jobs:
         uses: $/.github/workflows/lint.yml
 
     # additional jobs
+    mirror-images:
+        name: mirror-images
+        permissions:
+            contents: read
+            packages: write # push the mirrored images to GHCR
+        uses: $/.github/workflows/mirror-images.yml
+        # a read-only pull token, so a repository secret; an environment would gate the schedule
+        # jactionlint ignore=secrets-outside-env
+        secrets:
+            DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+            DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    compat:
+        name: compat
+        needs: mirror-images
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/compat.yml
+
+    # ====================================================
+    # Deployment with environment
+    # ====================================================
+    # additional jobs
+    deploy:
+        name: deploy-${{ matrix.env }}
+        needs: mirror-images
+        # the weekly schedule only checks; the daily p run comes with ticket 11
+        if: ${{ github.event_name != 'schedule' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                env: [d, n, p]
+        permissions:
+            contents: write # the zerv env lock is a git ref; the site goes to gh-pages and p's state to the state release
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: ${{ matrix.env }}
+            lock_key_owner: ${{ github.ref }}
+            unlock_after_deploy: true
+
+    # ====================================================
+    # Extra
+    # ====================================================
+    # additional jobs
+    measure-stages:
+        name: measure-stages
+        needs: mirror-images
+        if: ${{ github.event_name != 'push' }}
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/measure-stages.yml
+
+    dependency-health:
+        name: dependency-health
+        if: ${{ github.event_name != 'push' }}
+        permissions:
+            contents: write # push the branch with the new tracker issues
+            pull-requests: write # open the PR for them
+        uses: $/.github/workflows/dependency-health.yml

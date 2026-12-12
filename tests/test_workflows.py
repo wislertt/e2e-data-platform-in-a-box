@@ -1,4 +1,4 @@
-"""Workflow rules: where the backup object store runs, which runs may be cancelled, and what triggers measurement."""
+"""Workflow rules: only ci and cd start work, where the backup object store runs, and that no deploy is cancelled."""
 
 from pathlib import Path
 from typing import Any
@@ -20,15 +20,46 @@ def steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
     return [step for job in workflow["jobs"].values() for step in job.get("steps", [])]
 
 
-def test_compat_runs_weekly_and_on_prs_touching_the_platform() -> None:
-    triggers = load(COMPAT)["on"]
+# the only workflows with their own trigger; every other one is called by ci.yml or cd.yml
+ENTRY_WORKFLOWS = {
+    "ci.yml",
+    "cd.yml",
+    "pr-unlock.yml",
+    "semantic-pull-request.yml",
+    "security.yml",
+}
 
-    (schedule,) = triggers["schedule"]
-    _minute, _hour, day_of_month, month, day_of_week = schedule["cron"].split()
-    assert (day_of_month, month) == ("*", "*")
-    assert day_of_week.isdigit()
-    assert "undercurrents/platform/**" in triggers["pull_request"]["paths"]
-    assert "push" not in triggers
+
+def called(caller: str) -> dict[str, dict[str, Any]]:
+    return {
+        job["uses"].removeprefix("$/.github/workflows/"): job
+        for job in load(WORKFLOWS / caller)["jobs"].values()
+        if job.get("uses", "").startswith("$/")
+    }
+
+
+def test_only_the_entry_workflows_have_their_own_trigger() -> None:
+    for path in WORKFLOWS.glob("*.yml"):
+        if path.name not in ENTRY_WORKFLOWS:
+            assert set(load(path)["on"]) == {"workflow_call"}, path.name
+
+
+def test_every_called_workflow_runs_from_ci_or_cd() -> None:
+    callers = called("ci.yml").keys() | called("cd.yml").keys()
+
+    for path in WORKFLOWS.glob("*.yml"):
+        if path.name not in ENTRY_WORKFLOWS:
+            assert path.name in callers, path.name
+
+
+def test_compat_runs_on_every_pr_and_main_run_after_the_mirror() -> None:
+    for caller in ("ci.yml", "cd.yml"):
+        assert called(caller)["compat.yml"]["needs"] == "mirror-images"
+
+
+def test_deploys_wait_for_the_mirror() -> None:
+    assert "mirror-images" in called("ci.yml")["deploy-env.yml"]["needs"]
+    assert called("cd.yml")["deploy-env.yml"]["needs"] == "mirror-images"
 
 
 def runs(job: dict[str, Any]) -> str:
@@ -76,28 +107,32 @@ def test_only_the_compat_seaweedfs_job_picks_the_object_store() -> None:
 
 
 def test_a_deploy_is_never_cancelled_mid_run() -> None:
-    ci = load(WORKFLOWS / "ci.yml")
-    deploys = {
-        name: job
-        for name, job in ci["jobs"].items()
-        if job.get("uses", "").endswith("deploy-env.yml")
-    }
+    for caller in ("ci.yml", "cd.yml"):
+        workflow = load(WORKFLOWS / caller)
 
-    assert "concurrency" not in ci
-    assert sorted(deploys) == ["deploy-d", "deploy-n", "deploy-p"]
-    for name, job in deploys.items():
-        assert job["concurrency"]["cancel-in-progress"] is False
-        assert job["concurrency"]["group"].startswith(f"{name}-")
+        assert workflow["concurrency"]["cancel-in-progress"] is False
+        for job in workflow["jobs"].values():
+            assert "concurrency" not in job
 
 
-def test_the_ci_checks_are_cancelled_by_a_newer_run() -> None:
-    jobs = load(WORKFLOWS / "ci.yml")["jobs"]
+def test_ci_deploys_each_env_with_a_label_and_cd_deploys_all() -> None:
+    ci = called("ci.yml")["deploy-env.yml"]
+    cd = called("cd.yml")["deploy-env.yml"]
 
-    for name in ("test", "lint"):
-        assert jobs[name]["concurrency"]["cancel-in-progress"] is True
+    assert [e["env"] for e in ci["strategy"]["matrix"]["include"]] == ["d", "n", "p"]
+    assert ci["with"]["unlock_after_deploy"] is False
+    assert cd["strategy"]["matrix"]["env"] == ["d", "n", "p"]
+    assert "enabled" not in cd["with"]
+    assert cd["with"]["unlock_after_deploy"] is True
 
 
-def test_stage_measurement_runs_weekly_and_on_dispatch_only() -> None:
-    triggers = load(WORKFLOWS / "measure-stages.yml")["on"]
+def test_the_weekly_jobs_skip_a_push_to_main() -> None:
+    (schedule,) = load(WORKFLOWS / "cd.yml")["on"]["schedule"]
+    _minute, _hour, day_of_month, month, day_of_week = schedule["cron"].split()
+    jobs = called("cd.yml")
 
-    assert set(triggers) == {"schedule", "workflow_dispatch"}
+    assert (day_of_month, month) == ("*", "*")
+    assert day_of_week.isdigit()
+    for name in ("measure-stages.yml", "dependency-health.yml"):
+        assert jobs[name]["if"] == "${{ github.event_name != 'push' }}"
+    assert jobs["deploy-env.yml"]["if"] == "${{ github.event_name != 'schedule' }}"

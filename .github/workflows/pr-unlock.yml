@@ -7,8 +7,10 @@ on:
 permissions: {}
 
 concurrency:
-    group: pr-unlock-${{ github.event.pull_request.number }}
+    group: pr-unlock-caller-${{ github.event.pull_request.number || github.ref }}
+    # every unlock must run, or an env lock could be left behind
     cancel-in-progress: false
+    queue: max
 
 jobs:
     shared-pr-unlock:
@@ -16,7 +18,7 @@ jobs:
         permissions:
             contents: write # required by shared-pr-unlock.yml: delete the lock branch
             pull-requests: read # read the deploy-* labels left on the pull request
-        uses: wislertt/zerv/.github/workflows/shared-pr-unlock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-pr-unlock.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             # the envs a deploy-<env> label can lock
             environments: '["d", "n", "p"]'

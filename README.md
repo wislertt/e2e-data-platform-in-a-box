@@ -64,7 +64,7 @@ Until the image mirror has run, set `IMAGE_REGISTRY=` (empty) to pull each pinne
 
 ### Object store options
 
-`OBJECT_STORE` picks the object store: `rustfs` (the primary, default) or `seaweedfs` (the tested backup). Only RustFS runs the daily chain and the deploys. `.github/workflows/compat.yml` runs `bake conformance` on both stores, and the stub chain (`tests/e2e/test_staged_run.py`, `tests/e2e/test_batch_stage.py`) on SeaweedFS, every Monday and on PRs that touch `undercurrents/platform/`; it keeps no artifact and produces no fixture.
+`OBJECT_STORE` picks the object store: `rustfs` (the primary, default) or `seaweedfs` (the tested backup). Only RustFS runs the daily chain and the deploys. `.github/workflows/compat.yml` runs `bake conformance` on both stores, and the stub chain (`tests/e2e/test_staged_run.py`, `tests/e2e/test_batch_stage.py`) on SeaweedFS, on every PR, every push to `main` and every Monday; it keeps no artifact and produces no fixture.
 
 SeaweedFS 4.57 passes every conformance item, so the suite holds no expected failure for it. A gap found later becomes an expected failure (`xfail` with `strict=True` and a reason) in `tests/conformance/` and a line in the list below, never a skipped test.
 

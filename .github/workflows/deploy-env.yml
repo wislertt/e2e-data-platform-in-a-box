@@ -7,6 +7,11 @@ on:
                 description: "Environment to deploy: d, n or p"
                 required: true
                 type: string
+            enabled:
+                description: "Deploy the env; false skips every job, so a caller can run one matrix over d, n and p"
+                required: false
+                type: boolean
+                default: true
             business_day:
                 description: "Business day to run, as YYYY-MM-DD; empty runs today's UTC date"
                 required: false
@@ -39,9 +44,10 @@ env:
 jobs:
     lock:
         name: lock-${{ inputs.env }}
+        if: ${{ inputs.enabled }}
         permissions:
             contents: write # required by shared-lock.yml: create the lock branch
-        uses: wislertt/zerv/.github/workflows/shared-lock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-lock.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             key: ${{ inputs.env }}
             key_owner: ${{ inputs.lock_key_owner }}
@@ -215,7 +221,7 @@ jobs:
         if: ${{ always() && inputs.unlock_after_deploy && needs.lock.result != 'skipped' }}
         permissions:
             contents: write # required by shared-unlock.yml: delete the lock branch
-        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51
         with:
             key: ${{ inputs.env }}
             key_owner: ${{ inputs.lock_key_owner }}

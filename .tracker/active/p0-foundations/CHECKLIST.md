@@ -79,9 +79,9 @@ Tooling
 CI (`.github/`)
 
 - [ ] `workflows/deploy-env.yml`, `pr-unlock.yml`: staged run per job, env lock, deploy to `d`, `n`, `p`
-- [ ] `workflows/mirror-images.yml`, `measure-stages.yml`, `compat.yml`, `dependency-health.yml`
+- [ ] `workflows/mirror-images.yml`, `measure-stages.yml`, `compat.yml`, `dependency-health.yml`: `workflow_call` only, run from `ci.yml` and `cd.yml`
 - [ ] `renovate.json5`
-- [ ] `workflows/ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml`: mostly managed by bakefile
+- [ ] `workflows/ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml`, `security.yml`: mostly managed by bakefile; only `ci.yml`, `cd.yml`, `pr-unlock.yml`, `semantic-pull-request.yml` and `security.yml` have their own trigger
 
 Tests (`tests/`)
 
@@ -101,12 +101,14 @@ Skim only (generated or boilerplate): `AGENTS.md`, `.claude/CLAUDE.md`, `CODING_
 - [ ] `LICENSE` copyright line: bakefile has only the Apache placeholder; add a real line or a NOTICE file?
 - [ ] Ticket 14 after push: install the Renovate app; allow Actions to create PRs; weekly runs start once the workflow is on the default branch; Renovate holds minor and major tags for a dashboard tick (Spark 4.3 would break the Iceberg jar)
 - [ ] Ticket 16 gaps: Renovate and the archived-repo check skip the site's npm packages; nothing formats or type-checks `.astro` and `.mjs`; `spec.md` line 167 still says "an Evidence page"; about 34 MB of DuckDB `.wasm` per built site (three copies on `gh-pages`)
-- [ ] Ticket 09 after push: `deploy-d` label exists; workflow token may grant `contents: write` and `packages: read`; Pages from `gh-pages` once it exists (rerun `bake github-settings`). Choices: `ci.yml` also runs on `labeled` (any label reruns CI, unlike example-zerv-flow); a second `deploy-d` PR waits up to 1 h then fails; CI uses today's UTC date; `d` final state kept 1 day, not 7 as `architecture.md` says
+- [ ] Ticket 09 after push: `deploy-d` label exists; workflow token may grant `contents: write` and `packages: read`; Pages from `gh-pages` once it exists (rerun `bake github-settings`). Choices: a new label takes effect on the next push or a rerun; a second `deploy-d` PR waits up to 1 h then fails; CI uses today's UTC date; `d` final state kept 1 day, not 7 as `architecture.md` says
 - [ ] Ticket 10 after push: run `bake github-settings` so `n`, `p` and `p`'s approval exist; the `state` release is a prerelease made on the first `p` push. Choices: store lives in `bakelib_next`; rollback deletes newer snapshots; `stage-site` has `contents: write` for every env
 - [ ] Ticket 12 after push: mirror SeaweedFS, set the `chrislusf/seaweedfs` GHCR package public; confirm `compat.yml` runs on a platform PR and on Monday. Choices: STS needs a named role `polaris-vending` in `iam.json` (committed local-only signing key)
 - [ ] Ticket 13 after push: mirror the 11 new images and set each package public; `measure-stages.yml` uploads five measurements; rerun measure jobs if they start before the mirror finishes. Local peaks 1.1 to 3.8 GB, all under 8 GB; the AI stage has no Ollama model yet, so P4 re-measures it. Choices: Apicurio stands in as schema registry; Feast from quay.io (Docker Hub is amd64 only); Prometheus and Grafana added to stage 5
 - [ ] Docker: the `aiclient2api` container, its image and volume disappeared between 14:06 and 14:47; cause unknown, may need recreating
-- [ ] Review fixes to check: deploy jobs no longer cancellable (own concurrency group per env and PR; versioning jobs no longer cancelled by a newer push); `compat.yml` adds RustFS conformance and runs only the stub chain on SeaweedFS; `measure-stages.yml` weekly or by hand only, with an idle phase; Trino read through the `trino` client (its `lz4` dependency builds from source on Python 3.15)
+- [ ] Review fixes to check: no run is cancelled (`ci.yml` and `cd.yml` each one concurrency group without cancel; one `deploy` matrix job per caller); `compat.yml` adds RustFS conformance and runs only the stub chain on SeaweedFS; `measure-stages.yml` weekly or by hand only, with an idle phase; Trino read through the `trino` client (its `lz4` dependency builds from source on Python 3.15)
+- [ ] CI pattern (after PR #1 opened): every PR and `main` run mirrors first, then compat and deploy; `cd.yml` deploys `d`, `n`, `p` on a push to `main` and dispatch, and its Monday schedule runs compat, mirror, measure and dependency health (the daily `p` run is still ticket 11); zerv workflows bumped to v0.8.51
+- [ ] `security.yml` (bakefile managed): local Trivy finds 3 MEDIUM CVEs in `css-what` 7.0.0 under `svgo` and `css-select` in `consumer/site/package-lock.json`; the fix is 8.1.0, outside their `^7` range, so the first run fails until we decide
 - [ ] GHCR: after the first mirror run, set the new upstream-path packages (such as `.../apache/polaris`) public once
 
 ## Later phases
@@ -119,9 +121,9 @@ Skim only (generated or boilerplate): `AGENTS.md`, `.claude/CLAUDE.md`, `CODING_
 
 ## After all tickets
 
-- [x] Full suite on the tip: skipped by choice; CI covers it (`compat.yml` runs conformance and e2e on platform PRs, `deploy-env.yml` runs the staged run); tickets 12 and 13 passed them on their branches
+- [x] Full suite on the tip: skipped by choice; CI covers it (`compat.yml` runs conformance and e2e on every PR, `deploy-env.yml` runs the staged run); tickets 12 and 13 passed them on their branches
 
 - [x] `code-review` on `p0-foundations` and fix the findings (merged 194b803, debrief 464fbac; deferred to the leaf-repo follow-up: two stage enums, `Platform` split, env and day types)
 - [x] Resolve the tickets (all but 11, in 194b803)
-- [ ] Clean up worktrees under `../../tmp/e2e-p0-worktrees/`
-- [ ] PR to `develop` (only when asked)
+- [x] Clean up worktrees under `../../tmp/e2e-p0-worktrees/` (`prototype/version-matrix` kept, unpushed)
+- [x] PR to `develop`: wislertt/e2e-data-platform-in-a-box#1

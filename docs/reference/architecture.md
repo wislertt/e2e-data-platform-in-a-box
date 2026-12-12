@@ -85,7 +85,7 @@ bakelib_next/              Python: generic bake code meant to port to bakefile's
 - Flyte lives with the ML team in `consumer/`, folder `ml/`; Airflow in `undercurrents/` drives the platform.
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
 - Spin-up order: `undercurrents/platform`, `generation`, `producer` 1, 2, 3, `consumer`. `bake e2e` encodes it and the README diagram shows it.
-- Security holds only the secrets list (`undercurrents/security/secrets.yaml`) so far; the rest has no folder yet: CI scanning, pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
+- Security holds only the secrets list (`undercurrents/security/secrets.yaml`) so far; CI scanning is `.github/workflows/security.yml`; the rest has no folder yet: pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
 
 Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs); Rust (absent from data engineering postings, and Java covers the connector).
 
@@ -287,7 +287,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
 
 ## bake
 
-- Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, managed `ci.yml` and `cd.yml`.
+- Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, `SecurityGitHubActionsSpace`, managed `ci.yml`, `cd.yml` and `security.yml`.
 - Each leaf folder of the tree is a SubBakebook with its own environment; `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
 - Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance`, `measure`, `github-settings` and `check-archived-repos`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
@@ -315,7 +315,7 @@ A stage is a group of services that must run at the same time because they talk 
 | 5. observability and site   | Prometheus, Grafana, Astro site build                                                                                           | everything above                                            | dashboards, built site                                                          |
 
 - Core services run under every stage: the object store, Polaris and its Postgres, Airflow (from P1). Airflow orchestrates the work inside a stage; `bake` sequences the stages.
-- Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. `bake measure --stage <name>` enforces it: it starts the stage's services on the core, samples `docker stats` about every 3 seconds while they sit idle (`--idle-seconds`, default 30) and then under the stage's work (a smoke workload for stages without pipelines), writes the idle, workload and total peaks to `measurements/<stage>.json` and fails when the total peak is over the budget (`--budget-gb`, default 8). `.github/workflows/measure-stages.yml` measures every stage on `ubuntu-24.04-arm` weekly and on manual dispatch.
+- Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. `bake measure --stage <name>` enforces it: it starts the stage's services on the core, samples `docker stats` about every 3 seconds while they sit idle (`--idle-seconds`, default 30) and then under the stage's work (a smoke workload for stages without pipelines), writes the idle, workload and total peaks to `measurements/<stage>.json` and fails when the total peak is over the budget (`--budget-gb`, default 8). `.github/workflows/measure-stages.yml` measures every stage on `ubuntu-24.04-arm`; `cd.yml` runs it on the weekly schedule and on manual dispatch.
 - P0 measured every stage well under 8 GB (local Docker on an arm64 Mac, 2026-12-12; total peak, core included): streaming 3.0 GB, batch 2.5 GB, catalog 3.8 GB, AI 1.1 GB, site 1.8 GB. None needs a split yet. The AI figure leaves out the Ollama model and the training tool, so P4 re-measures it first; each phase re-measures its own stage under real load.
 - Streaming runs as a bounded job: Flink processes the day's CDC and stops with `--drain` to a savepoint, so Iceberg commits stay exactly-once. Event-to-alert latency is real and measured, but streaming does not run beside batch.
 - Real-time scoring in stage 1 uses the model trained in stage 4 the day before, as in production.
@@ -378,11 +378,11 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 
 - One versions file, `undercurrents/platform/images.yaml`, lists every image as `name:tag@digest` plus the Iceberg jar versions. Compose reads image names from a `bake`-generated env file, so local runs and CI pull the same digests.
 - `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=<IMAGE_REGISTRY>/<repository>:<tag>@<digest>` line per image, where `<repository>` is the upstream path as `images.yaml` writes it (`ghcr.io/wislertt/e2e-data-platform-in-a-box/apache/polaris:1.9.1@sha256:...`) and `<KEY>` is the `images.yaml` key in upper snake case. Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` defaults to the GHCR mirror and can point at another registry, such as a local one; an empty `IMAGE_REGISTRY=` names each image by its pinned upstream ref, for a machine before the mirror has run.
-- A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
+- A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`, before the compat and deploy jobs of every `ci.yml` and `cd.yml` run) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
 - Renovate (`.github/renovate.json5`) bumps digests and patch tags in one batched weekly PR against `develop` (a custom regex manager for `images.yaml`) and the runner label (its `github-runners` datasource). A minor or major tag waits for a tick on the Dependency Dashboard, since it can break the proven version matrix. `bake update` owns every other version, so Renovate's other managers are off.
-- Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and the weekly `bake check-archived-repos` (`.github/workflows/dependency-health.yml`) looks up the GitHub repo behind each entry of `images.yaml` (its `upstreams` map) and opens a `.tracker/backlog/` issue, through a PR, for each archived one. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
+- Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and `bake check-archived-repos` (`.github/workflows/dependency-health.yml`, on `cd.yml`'s weekly schedule and manual dispatch) looks up the GitHub repo behind each entry of `images.yaml` (its `upstreams` map) and opens a `.tracker/backlog/` issue, through a PR, for each archived one. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
 
 ## Swappable components
 
@@ -391,7 +391,7 @@ Any component can die (MinIO's community edition did), so each is swappable from
 - Components meet through standard protocols, never product-specific features: S3, Iceberg REST, the Kafka protocol, JDBC, OTLP. A product-specific feature is allowed only behind that component's adapter, and the README lists it as migration debt.
 - One setting picks the option, for example `OBJECT_STORE=rustfs|seaweedfs`: its Compose service, config fragment and adapter steps.
 - One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read. `bake conformance` runs it (`tests/conformance/`) on a throwaway core.
-- One primary option runs the daily chain and is the only one that produces fixtures. Backups run in a weekly compat job (`.github/workflows/compat.yml`) and on PRs that touch `undercurrents/platform/`; the same job runs the primary's conformance suite.
+- One primary option runs the daily chain and is the only one that produces fixtures. Backups run in the compat job (`.github/workflows/compat.yml`) on every PR, every push to `main` and the weekly schedule; the same job runs the primary's conformance suite.
 - Backups: the object store in P0 (SeaweedFS, whose STS passes conformance with a named role from its advanced IAM config; the README lists what a switch changes). Each other component's backup is decided at its phase start: catalog in P1 (Lakekeeper a likely candidate), schema registry in P2. The rest keep the protocol seam with no second option until there is a reason.
 
 ## Environments and CI
@@ -455,14 +455,16 @@ The replicator and masker take two knobs, kept at demo scale:
 
 ### Triggers
 
-| Trigger                                    | Runs                                                                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| PR, no label                               | `bake foreach lint`, unit tests, dbt on DuckDB, and each changed stage alone on its fixture (path filters) |
-| `pre-release` label                        | zerv pre-release version, GHCR images with the pre-release tag                                             |
-| `deploy-d` / `deploy-n` / `deploy-p` label | full e2e of the PR's code into that env, holding the zerv env lock until the PR closes or is unlabelled    |
-| push to `main` (a milestone)               | semantic-release version, GHCR images, deploy `d`, `n`, `p`                                                |
-| daily schedule                             | `p`'s next business day on `main`'s code, state snapshot, site                                             |
-| manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                        |
-| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up, stage measurement              |
+Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (gitleaks and Trivy on every push and daily, managed by bakefile) and `pr-unlock.yml` (releases the env lock when a PR closes or loses its label). Both callers run one concurrency group without cancel, so a newer push waits and never stops a deploy between pushing `p`'s state and the site. A label added to a PR takes effect on its next push or a rerun.
+
+| Trigger                                    | Runs                                                                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| PR, no label                               | `bake foreach lint`, unit tests, dbt on DuckDB, each changed stage alone on its fixture (path filters), the mirror, the compat run |
+| `pre-release` label                        | zerv pre-release version, GHCR images with the pre-release tag                                                                     |
+| `deploy-d` / `deploy-n` / `deploy-p` label | full e2e of the PR's code into that env, holding the zerv env lock until the PR closes or is unlabelled                            |
+| push to `main` (a milestone)               | semantic-release version, GHCR images, the mirror, the compat run, deploy `d`, `n`, `p`                                            |
+| daily schedule                             | `p`'s next business day on `main`'s code, state snapshot, site                                                                     |
+| manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                                                |
+| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up, stage measurement                                      |
 
 GitHub disables scheduled workflows after 60 days without repo activity; accepted, the site shows the last run date.

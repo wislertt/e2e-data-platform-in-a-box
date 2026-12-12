@@ -1,16 +1,10 @@
 name: measure-stages
 
 on:
-    schedule:
-        - cron: "0 4 * * 1"
-    workflow_dispatch:
+    workflow_call:
 
 permissions:
     contents: read
-
-concurrency:
-    group: measure-stages-${{ github.ref }}
-    cancel-in-progress: true
 
 defaults:
     run:

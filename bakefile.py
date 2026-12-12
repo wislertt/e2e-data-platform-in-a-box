@@ -17,6 +17,7 @@ from bakelib import (
     PreCommitSpace,
     PythonSpace,
     RenovateSpace,
+    SecurityGitHubActionsSpace,
     ZervFlowFactory,
     params,
 )
@@ -24,7 +25,6 @@ from bakelib.bakebooks.environ.base import EnvPriorityOrderType
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
     ZERV_FLOW,
-    ZervFlowJob,
     ZervFlowJobs,
 )
 from bakelib_next.archived_repos import ArchivedReposSpace
@@ -152,16 +152,6 @@ def business_days(day: date, last_saved: date | None) -> list[date]:
     ]
 
 
-def cancellable(job: ZervFlowJob) -> ZervFlowJob:
-    """The CI job, cancelled by the PR's next run of it."""
-    return ZervFlowJob(
-        job.name,
-        f"{job.text}concurrency:\n"
-        f"    group: ci-{job.name}-${{{{ github.event.pull_request.number || github.ref }}}}\n"
-        "    cancel-in-progress: true\n",
-    )
-
-
 class PlatformEnv(BaseEnv):
     ENV_PRIORITY_ORDER: ClassVar[EnvPriorityOrderType] = ("d", "n", "p")
 
@@ -177,6 +167,7 @@ class RootBakebook(
     ArchivedReposSpace,
     StateSpace,
     RenovateSpace,
+    SecurityGitHubActionsSpace,
     EnvBakebook[PlatformEnv],
 ):
     bake_manage_content = True
@@ -437,9 +428,9 @@ class RootBakebook(
 
     def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
         jobs = super()._get_zerv_flow_jobs()
-        # ci.yml has no run-wide concurrency, so a new push cancels the checks but never a deploy
-        jobs.ci.checks.jobs = [cancellable(job) for job in jobs.ci.checks.jobs]
         jobs.ci.deploy_with_env.jobs.append(ZERV_CHECK_DEPLOY_ENV_LABELS)
+        jobs.cd.deploy_with_env.shown = True
+        jobs.cd.extra.shown = True
         return jobs
 
     def _get_ci_steps(self) -> dict[str, CiStep]:
