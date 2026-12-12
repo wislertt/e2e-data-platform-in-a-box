@@ -49,6 +49,12 @@ def built_page(platform: Platform) -> Page:
     return Page(int(rows.group(1)), date.fromisoformat(last.group(1)))
 
 
+def local_asset_links(platform: Platform) -> set[str]:
+    page = (site_dir(platform) / "index.html").read_text()
+    links = re.findall(r'(?:src|href)="([^"]+)"', page)
+    return {link for link in links if not re.match(r"[a-z]+:", link)}
+
+
 def hello_days(platform: Platform) -> list[date]:
     table = catalog(platform, "sa-trino").load_table("raw.hello")
     return sorted(r["_business_date"] for r in table.scan().to_arrow().to_pylist())
@@ -84,6 +90,10 @@ def test_two_business_days_grow_the_page_from_one_row_to_two(
     output = bake("e2e", "--business-day", "2026-12-10")
     assert output.index("stage-batch") < output.index("stage-site")
     assert built_page(platform) == Page(1, date(2026, 12, 10))
+    links = local_asset_links(platform)
+    assert links, "page links no assets"
+    assert all(link.startswith("/d/") for link in links), links
+    assert (site_dir(platform) / "exp" / "exp__hello.parquet").is_file()
 
     bake("e2e", "--business-day", "2026-12-11")
     assert built_page(platform) == Page(2, date(2026, 12, 11))

@@ -49,7 +49,7 @@ One language per component, each where it fits best; the README has a "why this 
 ```
 consumer/
    ml/                     Python: Flyte workflows, fraud model training, scoring service, Evidently drift, LanceDB embeddings
-   site/                   TypeScript: Evidence static site + DuckDB-WASM in-browser SQL
+   site/                   TypeScript: Astro static site, DuckDB-WASM in-browser SQL, Observable Plot charts
    text2sql/               Python: Text-to-SQL eval harness
 generation/
    payments-service/       Go: payments API (create, refund, settle) on Postgres, OpenTelemetry, simulator, scenario calendar
@@ -102,7 +102,7 @@ Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for S
 | Catalog and lineage                        | OpenMetadata (OpenLineage in, glossary, PII tags, profiler, MCP)                                     | DataHub (8 containers), Marquez (last release 2024-10)                       |
 | Observability                              | OpenTelemetry, Prometheus, Grafana                                                                   |                                                                              |
 | Platform config                            | Terraform (AWS provider for buckets, Kafka, PostgreSQL, Grafana providers)                           | OpenTofu (cheap to switch later)                                             |
-| Serving                                    | Evidence on GitHub Pages                                                                             | Observable Framework                                                         |
+| Serving                                    | Astro static site with DuckDB-WASM and Observable Plot, on GitHub Pages                              | Observable Framework, Quarto                                                 |
 
 ### Version matrix
 
@@ -177,7 +177,7 @@ SSOT test: prefix in {`stg`, `fact`, `dim`}. Everything else is derived and rebu
 
 ### Rules
 
-1. One convention on every surface. The namespace carries the prefix and the table name does not repeat it (`fact.payment`, full name `pay.fact.payment`). Outside the catalog, where there is no namespace (site Parquet, DuckDB, Evidence), the name is `<prefix>__<name>` (`mart__fraud_daily`).
+1. One convention on every surface. The namespace carries the prefix and the table name does not repeat it (`fact.payment`, full name `pay.fact.payment`). Outside the catalog, where there is no namespace (site Parquet, DuckDB), the name is `<prefix>__<name>` (`mart__fraud_daily`).
 2. Closed set. A new prefix joins only with a policy row (retention, writers, readers) that no existing prefix covers. Reuse over invent. `exp` joins because the public site is a real outbound flow.
 3. SSOT by placement. Only the owning pipeline's principal can write to `stg`, `fact` and `dim` (Polaris grants), so a hand-made table cannot become SSOT. Promotion means rebuilding it as a dbt model through a PR, never renaming it in place.
 4. Every `stg`, `fact` and `dim` table has a dbt model contract, an owner, a description and column descriptions. A CI check fails on any table outside the six namespaces or any SSOT table missing these.
@@ -303,7 +303,7 @@ A stage is a group of services that must run at the same time because they talk 
 | 2. batch                    | Spark, Trino, dbt                                                                                                               | `raw`, ECB rates                                            | `stg`, `dim`, `fact`, `mart`, quarantine tables, write-audit-publish results    |
 | 3. catalog                  | OpenMetadata, OpenSearch                                                                                                        | tables, dbt artifacts, lineage events                       | catalog snapshot, profiler and quality results                                  |
 | 4. AI                       | model training, Feast, Ollama                                                                                                   | `fact`, `dim`, `mart`, catalog snapshot                     | new model, drift report, Text-to-SQL scores                                     |
-| 5. observability and site   | Prometheus, Grafana, Evidence                                                                                                   | everything above                                            | dashboards, built site                                                          |
+| 5. observability and site   | Prometheus, Grafana, Astro site build                                                                                           | everything above                                            | dashboards, built site                                                          |
 
 - Core services run under every stage: the object store, Polaris and its Postgres, Airflow (from P1). Airflow orchestrates the work inside a stage; `bake` sequences the stages.
 - Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. P0 measures it.

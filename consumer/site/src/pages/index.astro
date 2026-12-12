@@ -1,0 +1,49 @@
+---
+import { query } from "../duckdb/build"
+
+const [hello] = await query(
+    `select
+        count(*) as row_count,
+        strftime(max(_business_date), '%Y-%m-%d') as last_business_day
+    from 'exp__hello.parquet'`,
+    ["exp__hello.parquet"]
+)
+---
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Hello</title>
+    </head>
+    <body>
+        <main>
+            <h1>Hello</h1>
+            <p>Rows: <strong>{String(hello.row_count)}</strong></p>
+            <p>Last business day: <strong>{hello.last_business_day}</strong></p>
+            <figure id="rows-by-business-day"></figure>
+        </main>
+        <script>
+            import * as Plot from "@observablehq/plot"
+
+            import { query } from "../duckdb/browser"
+
+            const rows = await query(
+                `select
+                    _business_date as business_day,
+                    count(*) over (order by _business_date) as row_count
+                from 'exp__hello.parquet'`,
+                ["exp__hello.parquet"]
+            )
+            const chart = Plot.plot({
+                x: { type: "utc", label: "Business day" },
+                y: { label: "Rows", grid: true, zero: true },
+                marks: [
+                    Plot.lineY(rows, { x: "business_day", y: (d) => Number(d.row_count) }),
+                    Plot.dot(rows, { x: "business_day", y: (d) => Number(d.row_count) }),
+                ],
+            })
+            document.getElementById("rows-by-business-day")?.append(chart)
+        </script>
+    </body>
+</html>

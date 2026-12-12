@@ -1,6 +1,5 @@
-.evidence/
-.svelte-kit/
+.astro/
+dist/
 build/
-exp/
 node_modules/
-static/data/
+public/exp/

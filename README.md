@@ -10,7 +10,7 @@ Architecture diagram: to come, once the platform skeleton exists. It will show t
 
 - **Generation**: a Go payments service on Postgres with a simulator that plants labelled fraud and follows a scenario calendar.
 - **Producer**: CDC through Debezium and Kafka, ECB FX rates through Spark, Flink fraud rules and card features, dbt on Trino over Iceberg tables in Polaris and an S3 object store.
-- **Consumer**: an Evidence site on GitHub Pages, the fraud model and its scoring service, a Text-to-SQL eval.
+- **Consumer**: an Astro static site on GitHub Pages, the fraud model and its scoring service, a Text-to-SQL eval.
 - **Undercurrents**: Airflow, data contracts and quality checks, OpenMetadata, Grafana, and the platform itself (Compose and Terraform).
 
 The whole platform needs more memory than a free runner has, so every run is staged: each stage starts its services, does one step of the business day, writes to shared storage and stops. Streaming runs as a bounded job inside its stage, not beside batch; event-to-alert latency is still real and measured.
@@ -29,7 +29,7 @@ One language per component, each where it fits best.
 | Java       | Flink DataStream card features, market connectors                       | Flink's full DataStream API (keyed state, timers, side outputs) and the Kafka clients are JVM |
 | Python     | Spark ingest, Airflow DAGs, ML, Feast, MCP server, env data, bake tasks | the language of Airflow, Feast and the ML tools, and of bake itself                           |
 | SQL        | dbt models, Flink SQL fraud rules                                       | transforms and rules stay readable by analysts                                                |
-| TypeScript | Evidence site, DuckDB-WASM in-browser SQL                               | the site runs in the browser                                                                  |
+| TypeScript | Astro site, DuckDB-WASM in-browser SQL, Observable Plot charts          | the site runs in the browser                                                                  |
 | HCL        | Terraform for buckets, roles, topics, dashboards                        | Terraform's own language                                                                      |
 
 Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs) and Rust (absent from data engineering postings; Java covers the connector).
@@ -49,7 +49,7 @@ bake up                   # the platform core: object store, Polaris and its Pos
 bake down [--volumes]     # stop it; --volumes also deletes its state
 bake e2e --business-day 2026-12-11 [--stage batch|site]
                           # run the stages for one business day on the core, each stage's services stopped after;
-                          # the site stage builds the Evidence site into consumer/site/build/<compose project>/
+                          # the site stage builds the Astro site into consumer/site/build/<compose project>/
 bake conformance          # the object store conformance suite on a throwaway core
 uv run pytest tests/e2e   # the stages through `bake e2e` on a throwaway core
 ```

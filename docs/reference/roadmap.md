@@ -14,7 +14,7 @@ Repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraf
 
 - PR order: (1) boilerplate only: `bakefile.py` and root bakebook, Factories (Steering files, `.tracker/`), lint and pre-commit, a passing empty CI, a stub README; (2) the plan split into the repo docs; (3) the spike's result; then the platform skeleton.
 - Spike, on a `prototype/version-matrix` branch that never merges: Spark writes one Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its result, the versions file and a note on what failed along the way, is PR 3. Flink waits for P2.
-- Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds an Evidence page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
+- Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds a site page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
 - Conformance tests for S3 against RustFS and SeaweedFS, including Terraform locking and STS.
 - Measure: `bake measure <stage>` brings up every stage's Compose profile with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase re-measures its stage under real load.
 - `bakelib_next/` starts with the GitHub settings task and the archived-repo check.
@@ -22,7 +22,7 @@ Repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraf
 
 ### P1 Batch
 
-Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, Evidence site from `mart`, incremental business days, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time.
+Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, site pages from `mart`, incremental business days, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time.
 
 - Cut line: `fact.payment` with its dimensions and one `mart` table on the site, built daily from the chain.
 

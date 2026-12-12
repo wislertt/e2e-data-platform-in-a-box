@@ -1,5 +1,0 @@
-# the site's exports, read as files; outside the catalog every name is <prefix>__<name>
-name: pay
-type: duckdb
-options:
-    filename: ":memory:"

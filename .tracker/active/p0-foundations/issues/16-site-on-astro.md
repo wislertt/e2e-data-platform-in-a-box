@@ -4,11 +4,11 @@
 
 Blocked by: 15
 
-Status: ready-for-agent
+Status: resolved
 
-- [ ] Astro, `@duckdb/duckdb-wasm` and `@observablehq/plot` come from npm at exact pinned versions in a committed lockfile; DuckDB-WASM is pinned to a stable release (1.32.0 or later stable), not its npm `latest` tag, which points at a dev build.
-- [ ] Telemetry is off in every build (`ASTRO_TELEMETRY_DISABLED=1`), and the Evidence packages, config and env vars are gone.
-- [ ] The site builds for a base path, so the same build serves at the root, `/d/` and `/n/`; a build for `/d/` links its assets under `/d/`.
-- [ ] The built page shows the row count and the last business day read from the `exp` export, and `uv run pytest tests/e2e` passes with the updated stage 5 service and test.
-- [ ] The Serving row in `docs/reference/architecture.md` names Astro with DuckDB-WASM and Observable Plot, and no README, architecture or roadmap line still names Evidence as the site tool.
-- [ ] A new ADR, the next number in `docs/adr/`, records the choice and the rejected options in the glossary's terms, stating the findings itself rather than linking the tracker: Evidence classic (frozen), Evidence Core (needs a server at runtime and has no DuckDB or Parquet connector), Observable Framework (stalled: one release in 20 months, community PRs unreviewed), Quarto (a generic look, a binary install, Python in the build image).
+- [x] Astro, `@duckdb/duckdb-wasm` and `@observablehq/plot` come from npm at exact pinned versions in a committed lockfile; DuckDB-WASM is pinned to a stable release (1.32.0 or later stable), not its npm `latest` tag, which points at a dev build.
+- [x] Telemetry is off in every build (`ASTRO_TELEMETRY_DISABLED=1`), and the Evidence packages, config and env vars are gone.
+- [x] The site builds for a base path, so the same build serves at the root, `/d/` and `/n/`; a build for `/d/` links its assets under `/d/`.
+- [x] The built page shows the row count and the last business day read from the `exp` export, and `uv run pytest tests/e2e` passes with the updated stage 5 service and test.
+- [x] The Serving row in `docs/reference/architecture.md` names Astro with DuckDB-WASM and Observable Plot, and no README, architecture or roadmap line still names Evidence as the site tool.
+- [x] A new ADR, the next number in `docs/adr/`, records the choice and the rejected options in the glossary's terms, stating the findings itself rather than linking the tracker: Evidence classic (frozen), Evidence Core (needs a server at runtime and has no DuckDB or Parquet connector), Observable Framework (stalled: one release in 20 months, community PRs unreviewed), Quarto (a generic look, a binary install, Python in the build image).

@@ -19,6 +19,11 @@ EXP_BUCKET = "exp-site"
 EXPORTS = {"raw.hello": "exp__hello.parquet"}
 
 
+def base_path(env: str) -> str:
+    """The URL path an environment's site serves under: `p` at the root, `d` and `n` under their own name."""
+    return "/" if env == "p" else f"/{env}/"
+
+
 def site_dir(platform: Platform) -> Path:
     """Where the built site of the platform's Compose project lands."""
     return SITE_DIR / "build" / platform.project
@@ -54,6 +59,8 @@ def build(platform: Platform, keys: list[str]) -> Path:
             f"{exp}:/exp:ro",
             "--volume",
             f"{out}:/out",
+            "--env",
+            f"SITE_BASE={base_path(platform.config.env)}",
             "--env",
             f"HOST_UID={os.getuid()}",
             "--env",
