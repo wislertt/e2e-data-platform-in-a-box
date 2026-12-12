@@ -18,6 +18,6 @@ jobs:
             pull-requests: read # read the deploy-* labels left on the pull request
         uses: wislertt/zerv/.github/workflows/shared-pr-unlock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
         with:
-            # the envs a deploy-<env> label can lock; n and p join when their deploys land
-            environments: '["d"]'
+            # the envs a deploy-<env> label can lock
+            environments: '["d", "n", "p"]'
             deploy_label_prefix: "deploy-"

@@ -31,6 +31,8 @@ env:
     ENV: ${{ inputs.env }}
     IMAGE_REGISTRY: ghcr.io/${{ github.repository }}
     STATE_DIR: ${{ github.workspace }}/.handoff/state
+    # p's state lives in the state release between runs; d and n start from the seed
+    STATE_BACKEND: github-release
     # the site stage writes the build to consumer/site/build/<Compose project>, which defaults to e2e-<env>
     SITE_DIR: consumer/site/build/e2e-${{ inputs.env }}
 
@@ -51,6 +53,8 @@ jobs:
         name: business-day
         needs: lock
         permissions: {}
+        # p's required approval gates every later job, before its state changes
+        environment: ${{ inputs.env }}
         runs-on: ubuntu-24.04
         timeout-minutes: 5
         outputs:
@@ -105,10 +109,21 @@ jobs:
                   GITHUB_TOKEN: ${{ github.token }}
               run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
 
+            - name: pull-state
+              if: ${{ inputs.env == 'p' }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bake state pull
+
             - name: run-stage
               env:
                   BUSINESS_DAY: ${{ needs.business-day.outputs.day }}
-              run: bake e2e --business-day "$BUSINESS_DAY" --stage batch
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  catch_up=()
+                  # p first runs any business day it missed, one day at a time
+                  if [[ "$ENV" == p ]]; then catch_up=(--catch-up); fi
+                  bake e2e --business-day "$BUSINESS_DAY" --stage batch "${catch_up[@]}"
 
             - name: pack-state
               run: bake pack-state --to "$STATE_DIR"
@@ -125,7 +140,7 @@ jobs:
         name: stage-site-${{ inputs.env }}
         needs: [business-day, stage-batch]
         permissions:
-            contents: read
+            contents: write # p pushes its state to the state release
             packages: read # pull the mirrored images from GHCR
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 60
@@ -149,6 +164,13 @@ jobs:
               env:
                   BUSINESS_DAY: ${{ needs.business-day.outputs.day }}
               run: bake e2e --business-day "$BUSINESS_DAY" --stage site
+
+            - name: push-state
+              if: ${{ inputs.env == 'p' }}
+              env:
+                  BUSINESS_DAY: ${{ needs.business-day.outputs.day }}
+                  GH_TOKEN: ${{ github.token }}
+              run: bake state push --label "$BUSINESS_DAY"
 
             - name: stop-platform
               run: bake down

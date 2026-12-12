@@ -14,7 +14,7 @@ FAKE_GH = Path(__file__).parent / "fake_gh.py"
 
 
 class FakeGitHub:
-    """One repo's settings and other repos' metadata as the fake `gh` serves them, plus every write it received."""
+    """One repo's settings, releases and other repos' metadata as the fake `gh` serves them, plus every write it received."""
 
     def __init__(self, path: Path, repo: str) -> None:
         self.path = path
@@ -27,6 +27,7 @@ class FakeGitHub:
                 "environments": [],
                 "users": [],
                 "repos": {},
+                "releases": {},
                 "writes": [],
             }
         )

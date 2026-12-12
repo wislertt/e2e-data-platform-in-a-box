@@ -1,4 +1,5 @@
-from datetime import UTC, date, datetime
+import os
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, ClassVar, Unpack
@@ -34,6 +35,7 @@ from bakelib_next.github_settings import (
     Pages,
     Ruleset,
 )
+from bakelib_next.state_store import StateSpace
 
 from undercurrents.platform.core import state_volumes
 from undercurrents.platform.core.platform_core import Platform
@@ -111,6 +113,21 @@ BusinessDayOption = Annotated[
 StageOption = Annotated[
     Stage | None, typer.Option(help="Run only this stage (default: every stage)")
 ]
+CatchUpOption = Annotated[
+    bool,
+    typer.Option(
+        help="First run each business day after the newest state snapshot's, one day at a time"
+    ),
+]
+
+
+def business_days(day: date, last_saved: date | None) -> list[date]:
+    """The days a run loads to reach `day`: every day after `last_saved` in order, or `day` alone."""
+    if last_saved is None or last_saved >= day:
+        return [day]
+    return [
+        last_saved + timedelta(days=n) for n in range(1, (day - last_saved).days + 1)
+    ]
 
 
 class PlatformEnv(BaseEnv):
@@ -126,6 +143,7 @@ class RootBakebook(
     BaseFactory,
     GitHubSettingsSpace,
     ArchivedReposSpace,
+    StateSpace,
     RenovateSpace,
     EnvBakebook[PlatformEnv],
 ):
@@ -188,24 +206,35 @@ class RootBakebook(
         self,
         business_day: BusinessDayOption,
         stage: StageOption = None,
+        catch_up: CatchUpOption = False,
         **_: Unpack[SteppedOptions],
     ) -> Steps[Step]:
-        """Run the stages for one business day on the platform core, starting and stopping each stage's services."""
-        day = date.fromisoformat(business_day)
+        """Run the stages for a business day on the platform core, starting and stopping each stage's services."""
         platform = self.platform()
+        loaded_at = datetime.now(UTC)
+        day = date.fromisoformat(business_day)
+        latest = self.state_store().latest() if catch_up else None
+        days = business_days(day, date.fromisoformat(latest.label) if latest else None)
 
-        def batch() -> None:
-            row = batch_stage.run(platform, day, loaded_at=datetime.now(UTC))
+        def batch(day: date) -> None:
+            row = batch_stage.run(platform, day, loaded_at=loaded_at)
             print(f"stage batch: raw.hello holds {row}")
 
-        def site() -> None:
+        def site(_: date) -> None:
             print(f"stage site: built {site_stage.run(platform)}")
 
         stages = {Stage.batch: batch, Stage.site: site}
         selected = [stage] if stage else list(Stage)
-        return self._get_up_steps().add(
-            {f"stage-{s.value}": Step(stages[s]) for s in selected}
-        )
+        steps = self._get_up_steps()
+        for d in days:
+            suffix = f"-{d}" if len(days) > 1 else ""
+            steps = steps.add(
+                {
+                    f"stage-{s.value}{suffix}": Step(lambda s=s, d=d: stages[s](d))
+                    for s in selected
+                }
+            )
+        return steps
 
     @command()
     def down(self, volumes: bool = False) -> None:
@@ -247,6 +276,22 @@ class RootBakebook(
 
     def _get_github_settings(self) -> GitHubSettings:
         return GITHUB_SETTINGS
+
+    def _get_state_name(self) -> str:
+        return f"state-{self.env}"
+
+    def _get_state_repo(self) -> str:
+        return os.environ.get("GITHUB_REPOSITORY") or GITHUB_SETTINGS.repo
+
+    def _pack_state(self, folder: Path) -> None:
+        for archive in state_volumes.pack(self.platform(), folder):
+            print(f"packed {archive.name}")
+
+    def _unpack_state(self, folder: Path | None) -> None:
+        platform = self.platform()
+        platform.down(volumes=True)
+        if folder is not None:
+            state_volumes.unpack(platform, folder)
 
     def _get_upstream_repos(self) -> list[str]:
         return load_upstream_repos()

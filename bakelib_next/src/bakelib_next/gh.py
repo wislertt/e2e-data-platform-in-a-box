@@ -1,4 +1,4 @@
-"""GitHub's REST API through the `gh` CLI."""
+"""GitHub's REST API and releases through the `gh` CLI."""
 
 import json
 import subprocess
@@ -6,7 +6,18 @@ from typing import Any
 
 
 class Gh:
-    """GitHub's REST API through the `gh` CLI, so it uses the developer's `gh` login."""
+    """GitHub through the `gh` CLI, so it uses the developer's `gh` login (or `GH_TOKEN` in CI)."""
+
+    def run(self, *args: str) -> str:
+        """Run `gh <args>` and return its output; a missing release raises GhNotFoundError."""
+        result = subprocess.run(
+            ["gh", *args], capture_output=True, text=True, check=False
+        )
+        if result.returncode != 0 and "release not found" in result.stderr:
+            raise GhNotFoundError(" ".join(args))
+        if result.returncode != 0:
+            raise GhError(f"gh {' '.join(args)}: {result.stderr.strip()}")
+        return result.stdout
 
     def api(
         self, method: str, path: str, body: Any = None, paginate: bool = False

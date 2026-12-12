@@ -1,13 +1,16 @@
-"""A stand-in for the `gh` CLI that serves `gh api` from a JSON file of one repo's settings and other repos' metadata."""
+"""A stand-in for the `gh` CLI that serves `gh api` and `gh release` from a JSON file of one repo's settings, releases
+and other repos' metadata; release assets are files beside it."""
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
 STATE = Path(os.environ["FAKE_GH_STATE"])
+ASSETS = STATE.parent / "release-assets"
 
 
 def not_found() -> None:
@@ -86,7 +89,61 @@ ROUTES = {
 }
 
 
+def option(args: list[str], name: str) -> str | None:
+    return args[args.index(name) + 1] if name in args else None
+
+
+def release(args: list[str]) -> Any:
+    state = json.loads(STATE.read_text())
+    action, tag = args[0], args[1]
+    if option(args, "--repo") != state["repo"]:
+        return release_not_found()
+    releases = state["releases"]
+    if action == "create":
+        state["writes"].append(f"release create {tag}")
+        releases[tag] = {
+            "prerelease": "--prerelease" in args,
+            "latest": "--latest=false" not in args,
+            "assets": [],
+        }
+        (ASSETS / tag).mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(state))
+        return None
+    if tag not in releases:
+        return release_not_found()
+    assets = releases[tag]["assets"]
+    if action == "view":
+        assert option(args, "--json") == "assets", args
+        return {"assets": [{"name": name} for name in assets]}
+    if action == "upload":
+        file = Path(args[2])
+        assert file.name not in assets, f"asset {file.name} already exists"
+        shutil.copyfile(file, ASSETS / tag / file.name)
+        assets.append(file.name)
+    elif action == "download":
+        name, folder = option(args, "--pattern"), option(args, "--dir")
+        assert name is not None and name in assets and folder is not None, args
+        shutil.copyfile(ASSETS / tag / name, Path(folder) / name)
+        return None
+    elif action == "delete-asset":
+        assert "--yes" in args and args[2] in assets, args
+        (ASSETS / tag / args[2]).unlink()
+        assets.remove(args[2])
+    else:
+        raise AssertionError(f"unexpected gh release {action}")
+    state["writes"].append(f"release {action} {tag}")
+    STATE.write_text(json.dumps(state))
+    return None
+
+
+def release_not_found() -> None:
+    print("release not found", file=sys.stderr)
+    raise SystemExit(1)
+
+
 def main(args: list[str]) -> Any:
+    if args[0] == "release":
+        return release(args[1:])
     assert args[0] == "api", args
     method, path, paginate, body = "GET", "", False, None
     i = 1
@@ -124,4 +181,5 @@ def main(args: list[str]) -> Any:
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(sys.argv[1:])))
+    if (output := main(sys.argv[1:])) is not None:
+        print(json.dumps(output))

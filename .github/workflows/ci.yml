@@ -86,3 +86,29 @@ jobs:
             # the ref shared-pr-unlock.yml releases when the PR closes or loses the label
             lock_key_owner: ${{ github.ref }}
             unlock_after_deploy: false
+
+    deploy-n:
+        name: deploy-n
+        needs: check-deploy-env-labels
+        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}
+        permissions:
+            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: n
+            lock_key_owner: ${{ github.ref }}
+            unlock_after_deploy: false
+
+    deploy-p:
+        name: deploy-p
+        needs: check-deploy-env-labels
+        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}
+        permissions:
+            contents: write # the zerv env lock is a git ref; the site goes to gh-pages and the state to the state release
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: p
+            lock_key_owner: ${{ github.ref }}
+            unlock_after_deploy: false

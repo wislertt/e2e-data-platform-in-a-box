@@ -13,8 +13,8 @@ hash = "sha256:88c76ca53786613df552b08a8f5771ef191514d3a2f14d0ea08903a8713ae217"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:1f775585b3d3f15b4178f18faf00ae47f2d2b13a11a1632367b3140b36be5034"
-editable.deploy_with_env = "    deploy-d:\n        name: deploy-d\n        needs: check-deploy-env-labels\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages\n            packages: read # pull the mirrored images from GHCR\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: d\n            # the ref shared-pr-unlock.yml releases when the PR closes or loses the label\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
+hash = "sha256:7d43d2536a09ac247a5183ee4a55fbb23fbeb26c571424663a81afe6571d6cf0"
+editable.deploy_with_env = "    deploy-d:\n        name: deploy-d\n        needs: check-deploy-env-labels\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages\n            packages: read # pull the mirrored images from GHCR\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: d\n            # the ref shared-pr-unlock.yml releases when the PR closes or loses the label\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n\n    deploy-n:\n        name: deploy-n\n        needs: check-deploy-env-labels\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}\n        permissions:\n            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages\n            packages: read # pull the mirrored images from GHCR\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: n\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n\n    deploy-p:\n        name: deploy-p\n        needs: check-deploy-env-labels\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}\n        permissions:\n            contents: write # the zerv env lock is a git ref; the site goes to gh-pages and the state to the state release\n            packages: read # pull the mirrored images from GHCR\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: p\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
 editable.workflow_keys = "on:\n    pull_request:\n        # labeled: adding a deploy-<env> label starts the deploy without a new push\n        types: [opened, synchronize, reopened, labeled]\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: ci-caller-${{ github.event.pull_request.number || github.ref }}\n    cancel-in-progress: true\n"
 
 [managed-content.".github/workflows/lint.yml"]
@@ -33,8 +33,8 @@ editable.test_os = "ubuntu-latest"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:04b176f64ed37bead7e66e9540fd4ba598938a1fe9b41c88245b98b3e601642b"
-editable.repo = ".terraform/\n"
+hash = "sha256:4e3db54983f307b6adb8c4af3fde4cd5970dc0c4d5d61cd2aebac8793895252d"
+editable.repo = ".terraform/\n.state/\n"
 
 [managed-content.".pre-commit-config.yaml"]
 template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"
