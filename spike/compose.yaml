@@ -1,0 +1,106 @@
+name: e2e-spike
+
+x-principals: &principals
+  env_file:
+    - path: .state/principals.env
+      required: false
+
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  rc:
+    image: rustfs/rc:v0.1.38@sha256:3c080aff53f0d3b06554fd08711d05c80be40bd7e56001874d7df5e18d5ec88a
+    profiles: [tools]
+    environment:
+      RC_HOST_store: http://rustfsadmin:rustfsadmin@rustfs:9000
+    volumes:
+      - ./store:/store:ro
+
+  postgres:
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_USER: polaris
+      POSTGRES_PASSWORD: polaris
+      POSTGRES_DB: polaris
+    volumes:
+      - polaris-db:/var/lib/postgresql
+      # Polaris 1.9.1 does not create its schema (currentSchema=POLARIS_SCHEMA)
+      - ./postgres/create-polaris-schema.sql:/docker-entrypoint-initdb.d/create-polaris-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U polaris -d polaris"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  polaris-bootstrap:
+    image: apache/polaris-admin-tool:1.9.1@sha256:813fddcd6e335e31e754d50fd47c3a3fb3e7fbbd20f015556a45990152c57e56
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment: &polaris-jdbc
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/polaris
+      QUARKUS_DATASOURCE_USERNAME: polaris
+      QUARKUS_DATASOURCE_PASSWORD: polaris
+    command: ["bootstrap", "--realm=POLARIS", "--credential=POLARIS,root,s3cr3t"]
+
+  polaris:
+    image: apache/polaris:1.9.1@sha256:f2a9a03f4e6ef40045c629bbd0d83d404f638e5900759438f5f4b6711a93d61c
+    depends_on:
+      polaris-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      <<: *polaris-jdbc
+      POLARIS_REALM_CONTEXT_REALMS: POLARIS
+      QUARKUS_OTEL_SDK_DISABLED: "true"
+      AWS_REGION: us-east-1
+      # the store user that Polaris calls STS AssumeRole with; setup-store.sh creates it
+      AWS_ACCESS_KEY_ID: polaris-sts
+      AWS_SECRET_ACCESS_KEY: polaris-sts-secret
+    ports:
+      - "127.0.0.1::8181"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8182/q/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  trino:
+    <<: *principals
+    image: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
+    depends_on:
+      polaris:
+        condition: service_healthy
+    volumes:
+      - ./trino/catalog:/etc/trino/catalog:ro
+
+  spark:
+    <<: *principals
+    image: apache/spark:4.1.4-java21-python3@sha256:847f91f8bb2f28d632064dfe632d423020f8fd60b27c7704c0e5bf5b0c6432c7
+    profiles: [tools]
+    environment:
+      ICEBERG_VERSION: 1.12.0
+      SPARK_RUNTIME: iceberg-spark-runtime-4.1_2.13
+    volumes:
+      - ./spark:/work:ro
+      - ./.state/ivy:/ivy
+    entrypoint: ["/bin/bash", "/work/write.sh"]
+
+volumes:
+  rustfs-data:
+  polaris-db:
