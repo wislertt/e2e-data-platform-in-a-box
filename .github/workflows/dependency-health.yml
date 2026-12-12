@@ -1,0 +1,75 @@
+name: dependency-health
+
+on:
+    schedule:
+        - cron: "0 3 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: dependency-health
+    cancel-in-progress: false
+
+defaults:
+    run:
+        shell: bash
+
+env:
+    BASE_BRANCH: develop
+    ISSUE_BRANCH: dependency-health/archived-repos
+
+jobs:
+    archived-repos:
+        name: archived-repos
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        permissions:
+            contents: write # push the branch with the new tracker issues
+            pull-requests: write # open the PR for them
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ env.BASE_BRANCH }}
+                  persist-credentials: false
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  install_args: uv
+
+            - name: install-dependencies
+              run: |
+                  uv sync --frozen
+                  echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: check-archived-repos
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: bake check-archived-repos
+
+            - name: open-pr
+              # a repo GitHub cannot find fails the check, yet the archived ones still get their issues
+              if: ${{ !cancelled() }}
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if [ -z "$(git status --porcelain -- .tracker)" ]; then
+                      echo "no new tracker issue"
+                      exit 0
+                  fi
+                  gh auth setup-git
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git switch -c "$ISSUE_BRANCH"
+                  git add -- .tracker
+                  git commit -m "chore(tracker): flag archived upstream repos"
+                  # the branch is rebuilt from the base each week, so an unmerged PR just gets refreshed
+                  git push --force origin "$ISSUE_BRANCH"
+                  if [ -z "$(gh pr list --head "$ISSUE_BRANCH" --state open --json number --jq '.[].number')" ]; then
+                      gh pr create --base "$BASE_BRANCH" --head "$ISSUE_BRANCH" \
+                          --title "chore(tracker): flag archived upstream repos" \
+                          --body "\`bake check-archived-repos\` found archived upstream repos. Each new file under \`.tracker/backlog/\` is one of them, for triage."
+                  fi

@@ -1,4 +1,4 @@
-"""A stand-in for the `gh` CLI that serves `gh api` from a JSON file of one repo's settings."""
+"""A stand-in for the `gh` CLI that serves `gh api` from a JSON file of one repo's settings and other repos' metadata."""
 
 import json
 import os
@@ -107,7 +107,11 @@ def main(args: list[str]) -> Any:
     parts = urlsplit(path).path.strip("/").split("/")
     if method != "GET":
         state["writes"].append(f"{method} {'/'.join(parts)}")
-    if parts[0] == "users":
+    if parts[0] == "repos" and len(parts) == 3:
+        name = f"{parts[1]}/{parts[2]}".lower()
+        matches = [r for n, r in state["repos"].items() if n.lower() == name]
+        result = matches[0] if matches else not_found()
+    elif parts[0] == "users":
         matches = [u for u in state["users"] if u["login"] == parts[1]]
         result = matches[0] if matches else not_found()
     else:

@@ -280,7 +280,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
 
 - Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, managed `ci.yml` and `cd.yml`.
 - Each leaf folder of the tree is a SubBakebook with its own environment; `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
-- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance` and `github-settings`.
+- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance`, `github-settings` and `check-archived-repos`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -369,8 +369,8 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 - A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
-- Renovate bumps digests in batched weekly PRs (a custom regex manager for `images.yaml`) and the runner label (its `github-runners` datasource).
-- Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and a weekly `bake` task flags archived upstream repos and opens a `.tracker/` issue. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
+- Renovate (`.github/renovate.json5`) bumps digests and patch tags in one batched weekly PR against `develop` (a custom regex manager for `images.yaml`) and the runner label (its `github-runners` datasource). A minor or major tag waits for a tick on the Dependency Dashboard, since it can break the proven version matrix. `bake update` owns every other version, so Renovate's other managers are off.
+- Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and the weekly `bake check-archived-repos` (`.github/workflows/dependency-health.yml`) looks up the GitHub repo behind each entry of `images.yaml` (its `upstreams` map) and opens a `.tracker/backlog/` issue, through a PR, for each archived one. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
 
 ## Swappable components
 

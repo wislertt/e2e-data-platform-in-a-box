@@ -1,0 +1,42 @@
+// managed by bakefile; run `bake mc view <path>` to see what you may edit
+{
+    extends: ["config:recommended", "abandonments:recommended", "schedule:weekly"],
+    $schema: "https://docs.renovatebot.com/renovate-schema.json",
+    baseBranchPatterns: ["develop"],
+    // `bake update` owns Python, tool and action versions, and bake rewrites its managed workflows
+    enabledManagers: ["custom.regex", "github-actions"],
+    customManagers: [
+        {
+            customType: "regex",
+            description: "Pinned images in the versions file, as name:tag@digest",
+            managerFilePatterns: ["/^undercurrents/platform/images\\.yaml$/"],
+            matchStrings: [
+                "(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+            ],
+            datasourceTemplate: "docker",
+        },
+    ],
+    packageRules: [
+        {
+            description: "From workflows, only the pinned runner label",
+            matchManagers: ["github-actions"],
+            enabled: false,
+        },
+        {
+            matchManagers: ["github-actions"],
+            matchDatasources: ["github-runners"],
+            enabled: true,
+        },
+        {
+            description: "Every pinned image in one weekly PR",
+            matchManagers: ["custom.regex"],
+            groupName: "pinned images",
+        },
+        {
+            description: "A new minor or major can break the proven version matrix (Spark with its Iceberg runtime jar), so it waits for a tick on the Dependency Dashboard",
+            matchManagers: ["custom.regex"],
+            matchUpdateTypes: ["minor", "major"],
+            dependencyDashboardApproval: true,
+        },
+    ],
+}

@@ -1,4 +1,5 @@
-# Pinned versions: every image as name:tag@digest (multi-arch index digest), plus the Iceberg jars.
+# Pinned versions: every image as name:tag@digest (multi-arch index digest), plus the Iceberg jars,
+# and the GitHub repo behind each for `bake check-archived-repos`.
 # Proven together by the version spike; see version-matrix.md.
 images:
     postgres: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
@@ -12,3 +13,14 @@ images:
 jars:
     org.apache.iceberg:iceberg-spark-runtime-4.1_2.13: 1.12.0
     org.apache.iceberg:iceberg-aws-bundle: 1.12.0
+upstreams:
+    postgres: docker-library/postgres
+    polaris: apache/polaris
+    polaris-admin-tool: apache/polaris
+    node: nodejs/docker-node
+    rustfs: rustfs/rustfs
+    rustfs-cli: rustfs/cli
+    spark: apache/spark-docker
+    trino: trinodb/trino
+    org.apache.iceberg:iceberg-spark-runtime-4.1_2.13: apache/iceberg
+    org.apache.iceberg:iceberg-aws-bundle: apache/iceberg

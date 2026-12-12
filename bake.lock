@@ -1,6 +1,12 @@
 version = 1
 revision = 1
 
+[managed-content.".github/renovate.json5"]
+template = "bakelib.spaces.misc:renovate.json5"
+hash = "sha256:c222e610d1cd39b12e7d621087d98363431f8714395e330771d4e39c6d40b37f"
+editable.extends = "    extends: [\"config:recommended\", \"abandonments:recommended\", \"schedule:weekly\"],\n"
+editable.repo = "    baseBranchPatterns: [\"develop\"],\n    // `bake update` owns Python, tool and action versions, and bake rewrites its managed workflows\n    enabledManagers: [\"custom.regex\", \"github-actions\"],\n    customManagers: [\n        {\n            customType: \"regex\",\n            description: \"Pinned images in the versions file, as name:tag@digest\",\n            managerFilePatterns: [\"/^undercurrents/platform/images\\\\.yaml$/\"],\n            matchStrings: [\n                \"(?<depName>[a-z0-9][a-z0-9._/-]*):(?<currentValue>[\\\\w.-]+)@(?<currentDigest>sha256:[a-f0-9]{64})\",\n            ],\n            datasourceTemplate: \"docker\",\n        },\n    ],\n    packageRules: [\n        {\n            description: \"From workflows, only the pinned runner label\",\n            matchManagers: [\"github-actions\"],\n            enabled: false,\n        },\n        {\n            matchManagers: [\"github-actions\"],\n            matchDatasources: [\"github-runners\"],\n            enabled: true,\n        },\n        {\n            description: \"Every pinned image in one weekly PR\",\n            matchManagers: [\"custom.regex\"],\n            groupName: \"pinned images\",\n        },\n        {\n            description: \"A new minor or major can break the proven version matrix (Spark with its Iceberg runtime jar), so it waits for a tick on the Dependency Dashboard\",\n            matchManagers: [\"custom.regex\"],\n            matchUpdateTypes: [\"minor\", \"major\"],\n            dependencyDashboardApproval: true,\n        },\n    ],\n"
+
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
 hash = "sha256:88c76ca53786613df552b08a8f5771ef191514d3a2f14d0ea08903a8713ae217"

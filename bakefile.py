@@ -15,11 +15,13 @@ from bakelib import (
     MetaBakebook,
     PreCommitSpace,
     PythonSpace,
+    RenovateSpace,
     ZervFlowFactory,
     params,
 )
 from bakelib.bakebooks.environ.base import EnvPriorityOrderType
 from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib_next.archived_repos import ArchivedReposSpace
 from bakelib_next.github_settings import (
     Environment,
     GitHubSettings,
@@ -34,6 +36,7 @@ from undercurrents.platform.images import (
     VERSIONS_FILE,
     Crane,
     load_images,
+    load_upstream_repos,
     mirror,
     render_env,
 )
@@ -115,6 +118,8 @@ class RootBakebook(
     LocalMarkdownTrackerFactory,
     BaseFactory,
     GitHubSettingsSpace,
+    ArchivedReposSpace,
+    RenovateSpace,
     EnvBakebook[PlatformEnv],
 ):
     bake_manage_content = True
@@ -207,6 +212,9 @@ class RootBakebook(
 
     def _get_github_settings(self) -> GitHubSettings:
         return GITHUB_SETTINGS
+
+    def _get_upstream_repos(self) -> list[str]:
+        return load_upstream_repos()
 
     def platform(self) -> Platform:
         """The platform core, with its images env file written for the current IMAGE_REGISTRY."""

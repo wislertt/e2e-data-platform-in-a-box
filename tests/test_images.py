@@ -7,6 +7,7 @@ from undercurrents.platform.images import (
     Crane,
     compose_image_problems,
     load_images,
+    load_upstream_repos,
     mirror,
     render_env,
 )
@@ -169,3 +170,36 @@ def test_compose_check_flags_hard_coded_and_unknown_images(tmp_path: Path) -> No
 
 def test_repo_compose_files_take_every_image_from_the_versions_file() -> None:
     assert compose_image_problems(REPO / "undercurrents", load_images()) == []
+
+
+def test_upstream_repos_are_listed_once_each(tmp_path: Path) -> None:
+    path = write_versions(tmp_path)
+    path.write_text(
+        path.read_text() + "upstreams:\n"
+        "    postgres: docker-library/postgres\n"
+        "    polaris-admin-tool: apache/polaris\n"
+        "    org.apache.iceberg:iceberg-aws-bundle: apache/iceberg\n"
+        "    polaris: apache/polaris\n"
+    )
+
+    assert load_upstream_repos(path) == [
+        "apache/iceberg",
+        "apache/polaris",
+        "docker-library/postgres",
+    ]
+
+
+def test_an_image_or_jar_without_an_upstream_is_refused(tmp_path: Path) -> None:
+    path = write_versions(tmp_path)
+    path.write_text(
+        path.read_text() + "upstreams:\n    postgres: docker-library/postgres\n"
+    )
+
+    with pytest.raises(
+        ValueError, match="polaris-admin-tool, org.apache.iceberg:iceberg-aws-bundle"
+    ):
+        load_upstream_repos(path)
+
+
+def test_repo_versions_file_names_an_upstream_for_every_image_and_jar() -> None:
+    assert load_upstream_repos()

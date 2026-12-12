@@ -50,6 +50,16 @@ def load_jars(path: Path = VERSIONS_FILE) -> dict[str, str]:
     return dict(yaml.safe_load(path.read_text())["jars"])
 
 
+def load_upstream_repos(path: Path = VERSIONS_FILE) -> list[str]:
+    """The GitHub repos (`owner/name`) behind every pinned image and jar, each once."""
+    versions = yaml.safe_load(path.read_text())
+    upstreams = versions.get("upstreams") or {}
+    pinned = [*versions["images"], *versions["jars"]]
+    if missing := [entry for entry in pinned if entry not in upstreams]:
+        raise ValueError(f"{path.name} names no upstream for: {', '.join(missing)}")
+    return sorted({upstreams[entry] for entry in pinned})
+
+
 def render_env(images: list[Image], registry: str) -> str:
     return "".join(
         f"{image.env_name}={image.mirror_ref(registry)}\n" for image in images

@@ -1,13 +1,13 @@
 """Declare a GitHub repo's settings in a bakebook and apply them through `gh`, idempotently."""
 
-import json
-import subprocess
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import quote
 
 from bake import Bakebook, command
+
+from bakelib_next.gh import Gh
 
 __all__ = [
     "Environment",
@@ -79,48 +79,6 @@ class GitHubSettings:
     rulesets: Sequence[Ruleset] = field(default_factory=tuple)
     pages: Pages | None = None
     environments: Sequence[Environment] = field(default_factory=tuple)
-
-
-class Gh:
-    """GitHub's REST API through the `gh` CLI, so it uses the developer's `gh` login."""
-
-    def api(
-        self, method: str, path: str, body: Any = None, paginate: bool = False
-    ) -> Any:
-        args = ["gh", "api", "-X", method, path]
-        if paginate:
-            args += ["--paginate", "--slurp"]
-        if body is not None:
-            args += ["--input", "-"]
-        result = subprocess.run(
-            args,
-            input=None if body is None else json.dumps(body),
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0 and "(HTTP 404)" in result.stderr:
-            raise GhNotFoundError(path)
-        if result.returncode != 0:
-            raise GhError(f"gh api -X {method} {path}: {result.stderr.strip()}")
-        return json.loads(result.stdout) if result.stdout.strip() else None
-
-    def get_all(self, path: str) -> list[Any]:
-        return [item for page in self.api("GET", path, paginate=True) for item in page]
-
-    def get_or_none(self, path: str) -> Any:
-        try:
-            return self.api("GET", path)
-        except GhNotFoundError:
-            return None
-
-
-class GhError(RuntimeError):
-    pass
-
-
-class GhNotFoundError(GhError):
-    pass
 
 
 @dataclass(frozen=True)
