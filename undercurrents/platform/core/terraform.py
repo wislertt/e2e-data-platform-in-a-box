@@ -1,15 +1,19 @@
 import json
 import os
 import subprocess
+from enum import IntEnum
 from pathlib import Path
 
 from undercurrents.platform.core.config import PLATFORM_DIR
 
 CORE_DIR = PLATFORM_DIR / "terraform" / "core"
 
-# terraform plan -detailed-exitcode: 0 no changes, 2 changes present
-PLAN_NO_CHANGES = 0
-PLAN_HAS_CHANGES = 2
+
+class DetailedPlanExit(IntEnum):
+    """Exit codes of `terraform plan -detailed-exitcode` that are not errors."""
+
+    NO_CHANGES = 0
+    HAS_CHANGES = 2
 
 
 class Terraform:
@@ -40,9 +44,9 @@ class Terraform:
             f"-var-file={var_file}",
             f"-out={self.data_dir / 'tfplan'}",
             *extra,
-            ok=(PLAN_NO_CHANGES, PLAN_HAS_CHANGES),
+            ok=tuple(DetailedPlanExit),
         )
-        if plan == PLAN_NO_CHANGES:
+        if plan == DetailedPlanExit.NO_CHANGES:
             return False
         self._run("apply", "-input=false", *extra, str(self.data_dir / "tfplan"))
         return True
@@ -55,9 +59,9 @@ class Terraform:
             "-detailed-exitcode",
             f"-var-file={var_file}",
             *extra,
-            ok=(PLAN_NO_CHANGES, PLAN_HAS_CHANGES),
+            ok=tuple(DetailedPlanExit),
         )
-        return code == PLAN_HAS_CHANGES
+        return code == DetailedPlanExit.HAS_CHANGES
 
     def _write_var_file(self, variables: dict[str, object]) -> Path:
         self.data_dir.mkdir(parents=True, exist_ok=True)

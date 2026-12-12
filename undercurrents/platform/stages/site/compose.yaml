@@ -1,6 +1,4 @@
-# Stage 5 (observability and site), profile site: Astro builds the site from the stage's exp exports.
-# Prometheus and Grafana run idle with a smoke workload under `bake measure` until P3 builds the dashboards.
-# Paths are relative to undercurrents/platform, the Compose project directory. bake mounts the exports at /exp and the output at /out.
+# Stage 5 (observability and site), profile site: Prometheus and Grafana idle until P3; paths are relative to undercurrents/platform, the Compose project directory.
 services:
     site:
         image: ${IMAGE_NODE:?run bake e2e}

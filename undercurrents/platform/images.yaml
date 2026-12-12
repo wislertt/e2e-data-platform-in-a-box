@@ -1,6 +1,4 @@
-# Pinned versions: every image as name:tag@digest (multi-arch index digest), plus the Iceberg jars,
-# and the GitHub repo behind each for `bake check-archived-repos`.
-# Proven together by the version spike; see version-matrix.md.
+# Pinned versions, proven together by the version spike (see version-matrix.md).
 images:
     postgres: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     polaris: apache/polaris:1.9.1@sha256:f2a9a03f4e6ef40045c629bbd0d83d404f638e5900759438f5f4b6711a93d61c

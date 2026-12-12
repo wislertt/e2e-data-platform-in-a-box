@@ -24,6 +24,7 @@ from bakelib.bakebooks.environ.base import EnvPriorityOrderType
 from bakelib.spaces.github_actions import (
     ZERV_CHECK_DEPLOY_ENV_LABELS,
     ZERV_FLOW,
+    ZervFlowJob,
     ZervFlowJobs,
 )
 from bakelib_next.archived_repos import ArchivedReposSpace
@@ -62,7 +63,8 @@ REPO = VERSIONS_FILE.parents[2]
 MEASUREMENTS_DIR = REPO / "measurements"
 # its own Compose project, since a measurement ends by deleting the stage's volumes
 MEASURE_PROJECT = "e2e-measure"
-MEASURE_DAY = date(2026, 1, 2)
+MEASURE_LOADED_AT = datetime(2026, 1, 2, tzinfo=UTC)
+MEASURE_DAY = MEASURE_LOADED_AT.date()
 
 SQUASH_PULL_REQUEST = {
     "type": "pull_request",
@@ -111,13 +113,15 @@ GITHUB_SETTINGS = GitHubSettings(
 
 
 class Stage(StrEnum):
-    # in run order
+    """A stage of the staged run; the members are in run order."""
+
     batch = "batch"
     site = "site"
 
 
 class MeasuredStage(StrEnum):
-    # every stage's Compose profile, in run order
+    """Every stage's Compose profile, in run order."""
+
     streaming = "streaming"
     batch = "batch"
     catalog = "catalog"
@@ -146,6 +150,16 @@ def business_days(day: date, last_saved: date | None) -> list[date]:
     return [
         last_saved + timedelta(days=n) for n in range(1, (day - last_saved).days + 1)
     ]
+
+
+def cancellable(job: ZervFlowJob) -> ZervFlowJob:
+    """The CI job, cancelled by the PR's next run of it."""
+    return ZervFlowJob(
+        job.name,
+        f"{job.text}concurrency:\n"
+        f"    group: ci-{job.name}-${{{{ github.event.pull_request.number || github.ref }}}}\n"
+        "    cancel-in-progress: true\n",
+    )
 
 
 class PlatformEnv(BaseEnv):
@@ -245,7 +259,7 @@ class RootBakebook(
         steps = self._get_up_steps(platform)
         for d in days:
             suffix = f"-{d}" if len(days) > 1 else ""
-            steps = steps.add(
+            steps.add(
                 {
                     f"stage-{s.value}{suffix}": Step(lambda s=s, d=d: stages[s](d))
                     for s in selected
@@ -269,22 +283,44 @@ class RootBakebook(
         output_dir: Annotated[
             Path, typer.Option(help="Folder to write <stage>.json to")
         ] = MEASUREMENTS_DIR,
+        idle_seconds: Annotated[
+            float,
+            typer.Option(
+                help="Seconds to sample the stage idle, once it is up and before its workload"
+            ),
+        ] = 30.0,
         **_: Unpack[SteppedOptions],
     ) -> Steps[Step]:
-        """Run a stage's profile on a throwaway core with its smoke workload, sample its memory, and hold it to the budget."""
+        """Run a stage's profile on a throwaway core, sample its memory idle and under its smoke workload, and hold it to the budget."""
         platform = self.platform(
             project=os.environ.get("COMPOSE_PROJECT_NAME") or MEASURE_PROJECT
         )
-        loaded_at = datetime(2026, 1, 2, tzinfo=UTC)
         workloads = {
             MeasuredStage.streaming: lambda: streaming_smoke.run(platform),
             MeasuredStage.batch: lambda: batch_stage.run(
-                platform, MEASURE_DAY, loaded_at
+                platform, MEASURE_DAY, MEASURE_LOADED_AT
             ),
             MeasuredStage.catalog: lambda: catalog_smoke.run(platform),
             MeasuredStage.ai: lambda: ai_smoke.run(platform),
             MeasuredStage.site: lambda: site_smoke.run(platform),
         }
+
+        services = {
+            MeasuredStage.streaming: streaming_smoke.SERVICES,
+            MeasuredStage.batch: batch_stage.SERVICES,
+            MeasuredStage.catalog: catalog_smoke.SERVICES,
+            MeasuredStage.ai: ai_smoke.SERVICES,
+            MeasuredStage.site: site_smoke.SERVICES,
+        }
+
+        def start() -> None:
+            platform.compose.run(
+                *platform.stage_profile(stage),
+                "up",
+                "--detach",
+                "--wait",
+                *services[stage],
+            )
 
         def measure_stage() -> None:
             try:
@@ -293,6 +329,8 @@ class RootBakebook(
                     workloads[stage],
                     DockerProbe(platform.project, platform.stage_images(stage)),
                     budget_bytes=round(budget_gb * GB),
+                    start=start,
+                    idle_seconds=idle_seconds,
                 )
             except Exception:
                 platform.compose.run(
@@ -311,11 +349,12 @@ class RootBakebook(
         if stage is MeasuredStage.site:
 
             def prepare_batch() -> None:
-                batch_stage.run(platform, MEASURE_DAY, loaded_at)
+                batch_stage.run(platform, MEASURE_DAY, MEASURE_LOADED_AT)
 
             # the site exports what stage 2 wrote, so the batch stub runs first, unmeasured
             steps.add({"prepare-batch": Step(prepare_batch)})
-        return steps.add({"measure": Step(measure_stage)})
+        steps.add({"measure": Step(measure_stage)})
+        return steps
 
     @command()
     def down(self, volumes: bool = False) -> None:
@@ -330,8 +369,7 @@ class RootBakebook(
         ],
     ) -> None:
         """Stop the platform and pack its state volumes (object store, Polaris's Postgres) for the next stage's job."""
-        for archive in state_volumes.pack(self.platform(), to):
-            print(f"packed {archive}")
+        self._pack_state(to)
 
     @command()
     def unpack_state(
@@ -399,6 +437,8 @@ class RootBakebook(
 
     def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
         jobs = super()._get_zerv_flow_jobs()
+        # ci.yml has no run-wide concurrency, so a new push cancels the checks but never a deploy
+        jobs.ci.checks.jobs = [cancellable(job) for job in jobs.ci.checks.jobs]
         jobs.ci.deploy_with_env.jobs.append(ZERV_CHECK_DEPLOY_ENV_LABELS)
         return jobs
 

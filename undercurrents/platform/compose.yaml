@@ -1,5 +1,4 @@
-# The platform core: Polaris and its Postgres. The object store comes from stores/<OBJECT_STORE>/compose.yaml.
-# Images come from the generated .env.images; credentials are local-only and passed in by bake.
+# The platform core (Polaris and its Postgres); the object store comes from stores/<OBJECT_STORE>/compose.yaml.
 services:
     postgres:
         image: ${IMAGE_POSTGRES:?run bake up}

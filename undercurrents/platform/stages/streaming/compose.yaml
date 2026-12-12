@@ -1,5 +1,4 @@
-# Stage 1 (streaming), profile streaming: the P2 services, run idle with a smoke workload by `bake measure` until P2 builds the pipelines.
-# Not here yet, since they have no image before P2 and P4: the Go service and simulator, the Java market connector, the scoring service.
+# Stage 1 (streaming), profile streaming: run idle with a smoke workload by `bake measure` until P2 builds the pipelines.
 services:
     oltp-postgres:
         image: ${IMAGE_POSTGRES:?run bake measure}

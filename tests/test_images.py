@@ -118,10 +118,14 @@ def fake_crane(tmp_path: Path, stderr: str, exit_code: int) -> Path:
 @pytest.mark.parametrize(
     "stderr",
     [
-        # GHCR, anonymous, package never pushed
-        "GET https://ghcr.io/token: DENIED: requested access to the resource is denied",
-        # registry:2, repository exists without this digest
-        "GET http://localhost:5055/v2/x/postgres/manifests/sha256:6: MANIFEST_UNKNOWN",
+        pytest.param(
+            "GET https://ghcr.io/token: DENIED: requested access to the resource is denied",
+            id="ghcr-anonymous-package-never-pushed",
+        ),
+        pytest.param(
+            "GET http://localhost:5055/v2/x/postgres/manifests/sha256:6: MANIFEST_UNKNOWN",
+            id="registry-2-repository-without-this-digest",
+        ),
     ],
 )
 def test_crane_reports_a_ref_the_registry_lacks_as_missing(

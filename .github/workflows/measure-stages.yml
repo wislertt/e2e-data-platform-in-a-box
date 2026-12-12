@@ -1,11 +1,6 @@
 name: measure-stages
 
 on:
-    pull_request:
-        paths:
-            - undercurrents/platform/**
-            - bakefile.py
-            - .github/workflows/measure-stages.yml
     schedule:
         - cron: "0 4 * * 1"
     workflow_dispatch:
@@ -14,7 +9,7 @@ permissions:
     contents: read
 
 concurrency:
-    group: measure-stages-${{ github.event.pull_request.number || github.ref }}
+    group: measure-stages-${{ github.ref }}
     cancel-in-progress: true
 
 defaults:

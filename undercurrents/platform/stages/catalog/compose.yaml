@@ -1,5 +1,4 @@
-# Stage 3 (catalog), profile catalog: OpenMetadata with OpenSearch, run idle with a smoke workload by `bake measure` until P3 builds the pipelines.
-# Its ingestion runs from Airflow in P3, so OpenMetadata's own Airflow-based ingestion image is not here.
+# Stage 3 (catalog), profile catalog: run idle with a smoke workload by `bake measure` until P3 builds the pipelines.
 services:
     catalog-postgres:
         image: ${IMAGE_POSTGRES:?run bake measure}

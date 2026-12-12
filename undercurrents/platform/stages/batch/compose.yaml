@@ -1,5 +1,4 @@
-# Stage 2 (batch), profile batch: Spark loads the business day, Trino reads it back. Both log in as their Polaris principal and get storage credentials only by vending.
-# Paths are relative to undercurrents/platform, the Compose project directory.
+# Stage 2 (batch), profile batch: credentials come only from Polaris vending; paths are relative to undercurrents/platform, the Compose project directory.
 services:
     spark:
         image: ${IMAGE_SPARK:?run bake e2e}
@@ -25,6 +24,8 @@ services:
         profiles: [batch]
         environment:
             TRINO_CREDENTIAL: ${CREDENTIAL_SA_TRINO:?run bake e2e}
+        ports:
+            - "127.0.0.1::8080"
         volumes:
             - ./stages/batch/trino/catalog:/etc/trino/catalog:ro
         healthcheck:

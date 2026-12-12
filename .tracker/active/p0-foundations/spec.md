@@ -156,7 +156,7 @@ Images
 Platform core
 
 - Compose profiles: a core profile (object store, Polaris, Polaris's Postgres) plus one profile per stage. No Airflow in P0.
-- Terraform `core`: buckets through the `hashicorp/aws` provider against the store's S3 endpoint, Postgres roles. S3 backend in the object store: path-style, AWS checks skipped, `use_lockfile` (Terraform 1.10 or later). `bake` creates the state bucket before the first `init`. `apply` runs every time.
+- Terraform `core`: buckets through the `hashicorp/aws` provider against the store's S3 endpoint, Postgres roles. S3 backend in the object store: path-style, AWS checks skipped, `use_lockfile` (Terraform 1.10 or later). `bake` creates the state bucket before the first `init`. Every `bake up` plans; `apply` runs only when the plan has changes.
 - Buckets: one per data prefix plus `-mart-ml-`, `-log-airflow-`, `-exp-site-` and `tfstate`, named `bkt-<env>-pay-<prefix>[-<platform>]-<suffix>` with a fixed 4-character suffix in config.
 - Store adapter: per store, the Compose service, its config fragment and the idempotent IAM step (RustFS through its admin API; SeaweedFS through its IAM config). Chosen by one setting, `OBJECT_STORE`, default `rustfs`.
 - Polaris setup step: through the REST API, idempotent; catalog `pay` with each namespace's location in its prefix's bucket; principals `sa-spark`, `sa-trino` (and the rest as later phases need them) with grants per the policy per prefix; credential vending through the store's STS.
@@ -164,7 +164,7 @@ Platform core
 Stub chain
 
 - Stage 2 stub: a Spark job appends one row per business day to `raw.hello` (with `_business_date`, `_loaded_at`, `_source`), idempotent for a re-run of the same day; Trino reads the table back and the stage fails if the read disagrees.
-- Stage 5 stub: an Evidence page built from an export of `raw.hello` (row count, last business day), exported as `exp` data and deployed to Pages.
+- Stage 5 stub: an Astro page (ticket 16) built from an export of `raw.hello` (row count, last business day), exported as `exp` data and deployed to Pages.
 - The business day is passed in. A missed day is caught up one day at a time on the next run.
 
 State and deploys

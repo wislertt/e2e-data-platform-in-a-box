@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from undercurrents.platform.core.catalog import catalog
-from undercurrents.platform.core.platform_core import Platform
+from undercurrents.platform.core.platform_core import SITE_EXPORT_BUCKET, Platform
 from undercurrents.platform.core.terraform import CORE_DIR
 from undercurrents.platform.stages.site.stage import site_dir
 
@@ -62,7 +62,7 @@ def hello_days(platform: Platform) -> list[date]:
 
 def exp_objects(platform: Platform) -> list[str]:
     listed = platform.s3_root().client.list_objects_v2(
-        Bucket=platform.config.bucket("exp-site")
+        Bucket=platform.config.bucket(SITE_EXPORT_BUCKET)
     )
     return [o["Key"] for o in listed.get("Contents", [])]
 

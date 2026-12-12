@@ -9,12 +9,11 @@ import pyarrow.parquet as pq
 
 from undercurrents.platform.core.catalog import catalog
 from undercurrents.platform.core.config import PLATFORM_DIR
-from undercurrents.platform.core.platform_core import Platform
+from undercurrents.platform.core.platform_core import SITE_EXPORT_BUCKET, Platform
 
 PROFILE = ("--profile", "site")
 SITE_DIR = PLATFORM_DIR.parents[1] / "consumer" / "site"
 PRINCIPAL = "sa-site"
-EXP_BUCKET = "exp-site"
 # outside the catalog the name carries its prefix: <prefix>__<name>
 EXPORTS = {"raw.hello": "exp__hello.parquet"}
 
@@ -33,7 +32,7 @@ def export(platform: Platform) -> list[str]:
     """Write each exported table to the `exp` bucket as Parquet; return the object keys."""
     tables = catalog(platform, PRINCIPAL)
     s3 = platform.s3_site()
-    bucket = platform.config.bucket(EXP_BUCKET)
+    bucket = platform.config.bucket(SITE_EXPORT_BUCKET)
     for table, key in EXPORTS.items():
         buffer = io.BytesIO()
         pq.write_table(tables.load_table(table).scan().to_arrow(), buffer)
@@ -44,7 +43,7 @@ def export(platform: Platform) -> list[str]:
 def build(platform: Platform, keys: list[str]) -> Path:
     """Build the site from the `exp` objects; return the built site's folder."""
     s3 = platform.s3_site()
-    bucket = platform.config.bucket(EXP_BUCKET)
+    bucket = platform.config.bucket(SITE_EXPORT_BUCKET)
     out = site_dir(platform)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as exp:

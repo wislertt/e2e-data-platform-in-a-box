@@ -1,5 +1,4 @@
-# SeaweedFS as the object store: master, volume, filer and S3 gateway in one `weed server` process.
-# Paths are relative to undercurrents/platform, the Compose project directory.
+# SeaweedFS runs master, volume, filer and S3 gateway in one `weed server` process; paths are relative to undercurrents/platform, the Compose project directory.
 services:
     store:
         image: ${IMAGE_SEAWEEDFS:?run bake up}

@@ -4,7 +4,7 @@
 
 Blocked by: 05, 09
 
-Status: ready-for-agent
+Status: resolved
 
 - [ ] SeaweedFS is added to the versions file and mirrored.
 - [x] The conformance suite runs against SeaweedFS; failures are expected failures listed in the README, not skipped tests.
@@ -18,3 +18,4 @@ Status: ready-for-agent
 - STS works with the advanced IAM config `undercurrents/platform/stores/seaweedfs/iam.json`, no static-key fallback. SeaweedFS scopes an `AssumeRole` with no role ARN to a role named after the caller, which does not exist, so the session was refused on every S3 call; the adapter now names the role `polaris-vending` (trusting `sa-polaris`, attached to the store policy `sa-polaris`), and Polaris's catalog storage config carries its `roleArn` (`ObjectStore.sts_role_arn`, `None` for RustFS).
 - `.github/workflows/compat.yml` runs `bake conformance` and `uv run pytest tests/e2e` on SeaweedFS on Mondays at 04:00 UTC, on PRs touching `undercurrents/platform/**`, `tests/conformance/**`, `tests/e2e/**` or the workflow itself, and on dispatch; it uploads nothing. `tests/test_workflows.py` checks the triggers and that no other workflow sets `OBJECT_STORE`. Left unticked: only GitHub can show the schedule and the path filter firing.
 - `tests/e2e/test_staged_run.py` and `tests/e2e/test_batch_stage.py` pass on both stores (4 each); `Platform` now reads `OBJECT_STORE` when none is passed, so the e2e tests follow the setting.
+- Review fix: `.github/workflows/compat.yml` now runs `bake conformance` on RustFS too (job `rustfs`, `OBJECT_STORE` unset), and the SeaweedFS job runs only the stub chain (`tests/e2e/test_staged_run.py`, `tests/e2e/test_batch_stage.py`) instead of all of `tests/e2e`.

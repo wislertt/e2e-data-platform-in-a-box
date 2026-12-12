@@ -4,7 +4,7 @@
 
 Blocked by: 04, 06, 08, 16
 
-Status: ready-for-agent
+Status: resolved
 
 - [ ] Stage jobs run on `ubuntu-24.04-arm` with the cleanup step; the label is written directly in `runs-on`.
 - [ ] Stage 5's job sees the row stage 2's job wrote, through the artifact.

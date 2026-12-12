@@ -1,14 +1,20 @@
 """Stage 2 on the platform core: start the batch profile, load the business day, stop the profile."""
 
-import json
 from datetime import date, datetime
+from typing import Any
 
-from undercurrents.platform.core.compose import Compose, ComposeError
+from trino.dbapi import connect
+from trino.exceptions import TrinoUserError
+
+from undercurrents.platform.core.compose import Compose
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.stages.batch.hello import HelloRow, load_hello
 
 PROFILE = ("--profile", "batch")
-MISSING_TABLE = "Table 'pay.raw.hello' does not exist"
+SERVICES = ("trino",)
+TRINO_PORT = 8080
+CATALOG = "pay"
+USER = "sa-trino"
 
 
 class SparkWriter:
@@ -41,46 +47,33 @@ class TrinoReader:
         """The day's rows; none before the first load has created the table."""
         try:
             rows = self._query(
-                "SELECT greeting, CAST(_business_date AS varchar) AS business_date,"
-                " to_iso8601(_loaded_at) AS loaded_at, _source"
-                f" FROM pay.raw.hello WHERE _business_date = DATE '{business_date.isoformat()}'"
+                "SELECT greeting, _business_date, _loaded_at, _source"
+                " FROM raw.hello WHERE _business_date = ?",
+                business_date,
             )
-        except ComposeError as error:
+        except TrinoUserError as error:
             # information_schema would need a view-listing grant sa-trino does not have
-            if MISSING_TABLE in str(error):
+            if error.error_name == "TABLE_NOT_FOUND":
                 return []
             raise
-        return [
-            HelloRow(
-                r["greeting"],
-                date.fromisoformat(r["business_date"]),
-                datetime.fromisoformat(r["loaded_at"]),
-                r["_source"],
-            )
-            for r in rows
-        ]
+        return [HelloRow(*row) for row in rows]
 
-    def _query(self, sql: str) -> list[dict[str, str]]:
-        out = self.compose.run(
-            "exec",
-            "-T",
-            "trino",
-            "trino",
-            "--output-format",
-            "JSON",
-            "--execute",
-            sql,
-            capture=True,
-        ).stdout
-        return [json.loads(line) for line in out.splitlines() if line.strip()]
+    def _query(self, sql: str, *params: object) -> list[list[Any]]:
+        host, port = self.compose.host_address("trino", TRINO_PORT).rsplit(":", 1)
+        with connect(
+            host=host, port=int(port), user=USER, catalog=CATALOG
+        ) as connection:
+            cursor = connection.cursor()
+            cursor.execute(sql, params)
+            return cursor.fetchall()
 
 
 def run(platform: Platform, business_date: date, loaded_at: datetime) -> HelloRow:
     compose = platform.compose
-    compose.run(*PROFILE, "up", "--detach", "--wait", "trino")
+    compose.run(*PROFILE, "up", "--detach", "--wait", *SERVICES)
     try:
         return load_hello(
             business_date, loaded_at, SparkWriter(compose), TrinoReader(compose)
         )
     finally:
-        compose.run(*PROFILE, "rm", "--stop", "--force", "trino")
+        compose.run(*PROFILE, "rm", "--stop", "--force", *SERVICES)

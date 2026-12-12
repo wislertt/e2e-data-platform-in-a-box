@@ -20,9 +20,9 @@ class SeaweedFS:
     compose_file = PLATFORM_DIR / "stores" / "seaweedfs" / "compose.yaml"
     root_user = "seaweedfsadmin"
     root_secret = "seaweedfsadmin"  # local-only root key of a throwaway store
-    data_volume = "store-data"
+    state_volume = "store-data"
     # defined in iam.json, which lets sa-polaris assume it
-    sts_role_arn: str | None = "arn:aws:iam::000000000000:role/polaris-vending"
+    vending_role_arn: str | None = "arn:aws:iam::000000000000:role/polaris-vending"
 
     def apply_iam(self, compose: Compose, users: list[StoreUser]) -> list[str]:
         changes = self._apply_users(compose, users)

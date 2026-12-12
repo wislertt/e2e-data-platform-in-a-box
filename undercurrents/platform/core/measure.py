@@ -1,4 +1,4 @@
-"""Stage measurement: sample a stage's container memory while its workload runs, and hold the stage to the runner budget."""
+"""Stage measurement: sample a stage's container memory idle and while its workload runs, and hold the stage to the runner budget."""
 
 import json
 import re
@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol
+from typing import Literal, Protocol
 
 GB = 1_000_000_000
 MB = 1_000_000
@@ -27,6 +27,8 @@ SIZE = re.compile(r"([0-9.]+)\s*([A-Za-z]+)")
 # a container that exits between `docker ps` and `docker stats` fails the whole stats call
 STATS_ATTEMPTS = 3
 
+Phase = Literal["startup", "idle", "workload"]
+
 
 class Probe(Protocol):
     def memory(self) -> dict[str, int]:
@@ -44,6 +46,8 @@ class Measurement:
     budget_bytes: int
     containers: dict[str, int]
     total_peak_bytes: int
+    idle_peak_bytes: int
+    workload_peak_bytes: int
     images: dict[str, int]
     duration_seconds: float
     samples: int
@@ -62,6 +66,8 @@ class Measurement:
                 "stage": self.stage,
                 "budget_bytes": self.budget_bytes,
                 "total_peak_bytes": self.total_peak_bytes,
+                "idle_peak_bytes": self.idle_peak_bytes,
+                "workload_peak_bytes": self.workload_peak_bytes,
                 "over_budget": self.over_budget,
                 "containers": self.containers,
                 "image_disk_bytes": self.image_disk_bytes,
@@ -83,6 +89,8 @@ class Measurement:
             "| --- | ---: |\n"
             f"{rows}"
             f"| **Total peak** | **{self.total_peak_bytes // MB}** |\n\n"
+            f"Idle peak {self.idle_peak_bytes // MB} MB,"
+            f" workload peak {self.workload_peak_bytes // MB} MB.\n\n"
             f"Image disk {self.image_disk_bytes / GB:.2f} GB,"
             f" {self.duration_seconds} s, {self.samples} samples.\n\n"
         )
@@ -167,39 +175,53 @@ def measure(
     probe: Probe,
     *,
     budget_bytes: int,
+    start: Callable[[], object] = lambda: None,
+    idle_seconds: float = 0.0,
     interval: float = 1.0,
     clock: Callable[[], float] = time.monotonic,
 ) -> Measurement:
-    """Run the workload while sampling the probe every `interval` seconds, from before it starts until after it ends."""
-    snapshots: list[dict[str, int]] = []
+    """Start the stage, sample it idle for `idle_seconds`, then run the workload; the probe is sampled every `interval` seconds throughout."""
+    snapshots: list[tuple[Phase, dict[str, int]]] = []
+    phase: list[Phase] = ["startup"]
     done = threading.Event()
 
     def sample() -> None:
         while True:
-            snapshots.append(probe.memory())
+            snapshots.append((phase[0], probe.memory()))
             if done.wait(interval):
                 return
 
     sampler = threading.Thread(target=sample, daemon=True)
-    start = clock()
+    begin = clock()
     sampler.start()
     try:
+        start()
+        phase[0] = "idle"
+        snapshots.append(("idle", probe.memory()))
+        time.sleep(idle_seconds)
+        phase[0] = "workload"
         workload()
     finally:
         done.set()
         sampler.join()
-    duration = clock() - start
-    snapshots.append(probe.memory())
+    duration = clock() - begin
+    snapshots.append(("workload", probe.memory()))
 
     containers: dict[str, int] = {}
-    for snapshot in snapshots:
+    for _, snapshot in snapshots:
         for name, used in snapshot.items():
             containers[name] = max(containers.get(name, 0), used)
+
+    def peak(*phases: Phase) -> int:
+        return max(sum(s.values()) for p, s in snapshots if p in phases)
+
     return Measurement(
         stage=stage,
         budget_bytes=budget_bytes,
         containers=dict(sorted(containers.items(), key=lambda c: (-c[1], c[0]))),
-        total_peak_bytes=max(sum(s.values()) for s in snapshots),
+        total_peak_bytes=peak("startup", "idle", "workload"),
+        idle_peak_bytes=peak("idle"),
+        workload_peak_bytes=peak("workload"),
         images=probe.image_sizes(),
         duration_seconds=round(duration, 1),
         samples=len(snapshots),

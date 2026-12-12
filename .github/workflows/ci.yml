@@ -1,6 +1,8 @@
 # managed by bakefile; run `bake mc view <path>` to see what you may edit
 name: ci
 
+# no run-wide concurrency: it would cancel a running deploy; test and lint carry their own
+# jactionlint ignore=concurrency-limits
 on:
     pull_request:
         # labeled: adding a deploy-<env> label starts the deploy without a new push
@@ -8,10 +10,6 @@ on:
 
 permissions:
     contents: read
-
-concurrency:
-    group: ci-caller-${{ github.event.pull_request.number || github.ref }}
-    cancel-in-progress: true
 
 jobs:
     # ====================================================
@@ -55,9 +53,15 @@ jobs:
     # ====================================================
     test:
         uses: $/.github/workflows/test.yml
+        concurrency:
+            group: ci-test-${{ github.event.pull_request.number || github.ref }}
+            cancel-in-progress: true
 
     lint:
         uses: $/.github/workflows/lint.yml
+        concurrency:
+            group: ci-lint-${{ github.event.pull_request.number || github.ref }}
+            cancel-in-progress: true
 
     # additional jobs
 
@@ -80,6 +84,10 @@ jobs:
         permissions:
             contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
             packages: read # pull the mirrored images from GHCR
+        # never cancelled: a deploy stopped mid-run can push the state but not the site
+        concurrency:
+            group: deploy-d-${{ github.event.pull_request.number || github.ref }}
+            cancel-in-progress: false
         uses: $/.github/workflows/deploy-env.yml
         with:
             env: d
@@ -94,6 +102,9 @@ jobs:
         permissions:
             contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
             packages: read # pull the mirrored images from GHCR
+        concurrency:
+            group: deploy-n-${{ github.event.pull_request.number || github.ref }}
+            cancel-in-progress: false
         uses: $/.github/workflows/deploy-env.yml
         with:
             env: n
@@ -107,6 +118,9 @@ jobs:
         permissions:
             contents: write # the zerv env lock is a git ref; the site goes to gh-pages and the state to the state release
             packages: read # pull the mirrored images from GHCR
+        concurrency:
+            group: deploy-p-${{ github.event.pull_request.number || github.ref }}
+            cancel-in-progress: false
         uses: $/.github/workflows/deploy-env.yml
         with:
             env: p

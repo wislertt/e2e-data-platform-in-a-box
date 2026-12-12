@@ -14,6 +14,7 @@ dependencies = [
   "pyarrow>=26.0.1",
   "pyiceberg[pyarrow]>=0.12.0",
   "pyyaml>=6.0.4",
+  "trino>=0.341.0",
   "typer>=0.29.3"
 ]
 

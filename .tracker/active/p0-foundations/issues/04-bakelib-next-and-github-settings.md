@@ -4,7 +4,7 @@
 
 Blocked by: 01
 
-Status: ready-for-agent
+Status: resolved
 
 - [x] `bakelib_next` is a local package in a uv workspace, imported as `bakelib_next`.
 - [x] Nothing project-specific is hard-coded in `bakelib_next`; the repo's values are passed in from the root bakebook.

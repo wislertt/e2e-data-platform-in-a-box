@@ -1,6 +1,4 @@
-# Stage 4 (AI), profile ai: Feast on the Redis online store and Ollama, run idle with a smoke workload by `bake measure` until P4 builds the pipelines.
-# The model-training tool is not picked yet (see the roadmap's open questions), so it has no service here; Redis comes from stages/streaming/compose.yaml.
-# Paths are relative to undercurrents/platform, the Compose project directory.
+# Stage 4 (AI), profile ai: idle with a smoke workload until P4; paths are relative to undercurrents/platform, the Compose project directory.
 services:
     ollama:
         image: ${IMAGE_OLLAMA:?run bake measure}

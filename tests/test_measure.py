@@ -59,12 +59,61 @@ def test_total_peak_is_the_largest_sum_at_one_instant_not_the_sum_of_peaks() -> 
     assert result.total_peak_bytes == 700 * MB
 
 
+class FakeStage:
+    """A stage that uses 100 MB per container once started and 900 MB more while its workload runs."""
+
+    def __init__(self) -> None:
+        self.up = False
+        self.busy = False
+        self.sampled_busy = threading.Event()
+
+    def start(self) -> None:
+        self.up = True
+
+    def workload(self) -> None:
+        self.busy = True
+        self.sampled_busy.wait(5)
+        self.busy = False
+
+    def memory(self) -> dict[str, int]:
+        if not self.up:
+            return {}
+        if self.busy:
+            self.sampled_busy.set()
+        return {"trino": 100 * MB, "spark": (1000 if self.busy else 100) * MB}
+
+    def image_sizes(self) -> dict[str, int]:
+        return {}
+
+
+def test_the_stage_is_sampled_idle_before_its_workload_and_both_peaks_are_reported() -> (
+    None
+):
+    stage = FakeStage()
+
+    result = measure(
+        "batch",
+        stage.workload,
+        stage,
+        budget_bytes=8000 * MB,
+        start=stage.start,
+        idle_seconds=0.05,
+        interval=0.01,
+    )
+
+    assert result.idle_peak_bytes == 200 * MB
+    assert result.workload_peak_bytes == 1100 * MB
+    assert result.total_peak_bytes == 1100 * MB
+
+
 def measurement(budget_bytes: int) -> Measurement:
     return Measurement(
         stage="batch",
         budget_bytes=budget_bytes,
         containers={"trino": 1500 * MB, "spark": 1200 * MB},
         total_peak_bytes=2500 * MB,
+        idle_peak_bytes=900 * MB,
+        workload_peak_bytes=2500 * MB,
         images={"trinodb/trino:484": 1800 * MB},
         duration_seconds=42.0,
         samples=21,
@@ -84,6 +133,8 @@ def test_report_writes_the_stage_json_and_appends_a_table_to_the_job_summary(
         "stage": "batch",
         "budget_bytes": 8000 * MB,
         "total_peak_bytes": 2500 * MB,
+        "idle_peak_bytes": 900 * MB,
+        "workload_peak_bytes": 2500 * MB,
         "over_budget": False,
         "containers": {"trino": 1500 * MB, "spark": 1200 * MB},
         "image_disk_bytes": 1800 * MB,
@@ -100,6 +151,8 @@ def test_report_writes_the_stage_json_and_appends_a_table_to_the_job_summary(
         "| trino | 1500 |\n"
         "| spark | 1200 |\n"
         "| **Total peak** | **2500** |\n"
+        "\n"
+        "Idle peak 900 MB, workload peak 2500 MB.\n"
         "\n"
         "Image disk 1.80 GB, 42.0 s, 21 samples.\n"
         "\n"

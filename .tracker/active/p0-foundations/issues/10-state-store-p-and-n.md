@@ -4,7 +4,7 @@
 
 Blocked by: 09
 
-Status: ready-for-agent
+Status: resolved
 
 - [x] Two `p` runs on consecutive business days show 2 rows on the root site.
 - [ ] The `state` release keeps exactly the last 3 assets; rollback restores an older one and the next run continues from it.

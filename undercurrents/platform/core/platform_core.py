@@ -12,19 +12,20 @@ from undercurrents.platform.core.s3 import S3
 from undercurrents.platform.core.terraform import CORE_DIR, Terraform
 from undercurrents.platform.images import load_jars
 from undercurrents.platform.stores.protocol import (
-    S3_PORT,
+    S3_CONTAINER_PORT,
     S3_SERVICE,
     StoreUser,
     get_store,
 )
 
 IMAGES_ENV = PLATFORM_DIR / ".env.images"
-# in run order
 STAGE_PROFILES = ("streaming", "batch", "catalog", "ai", "site")
 STAGE_COMPOSE_FILES = tuple(
     PLATFORM_DIR / "stages" / profile / "compose.yaml" for profile in STAGE_PROFILES
 )
 REGION = "us-east-1"
+CORE_PROFILES = ("--profile", "polaris", "--profile", "tools")
+SITE_EXPORT_BUCKET = "exp-site"
 
 
 @dataclass(frozen=True)
@@ -88,8 +89,6 @@ class Platform:
             },
         )
 
-    # Steps of `bake up`, in order
-
     def start_store_and_postgres(self) -> None:
         self.compose.run("up", "--detach", "--wait", S3_SERVICE, "postgres")
 
@@ -110,18 +109,18 @@ class Platform:
     def setup_polaris(self) -> list[str]:
         return self.polaris().setup(
             self.config,
-            internal_s3_endpoint=f"http://{S3_SERVICE}:{S3_PORT}",
+            internal_s3_endpoint=f"http://{S3_SERVICE}:{S3_CONTAINER_PORT}",
             region=REGION,
-            role_arn=self.store.sts_role_arn,
+            role_arn=self.store.vending_role_arn,
         )
 
     def state_volumes(self) -> tuple[str, ...]:
         """The Compose volumes that hold the state: the object store's and Polaris's Postgres."""
-        return (self.store.data_volume, "postgres-data")
+        return (self.store.state_volume, "postgres-data")
 
     def stage_profile(self, profile: str) -> tuple[str, ...]:
         """The Compose profile flags that select a stage's services plus the core's."""
-        return ("--profile", "polaris", "--profile", "tools", "--profile", profile)
+        return (*CORE_PROFILES, "--profile", profile)
 
     def pull_stage(self, profile: str) -> None:
         self.compose.run(*self.stage_profile(profile), "pull", "--quiet")
@@ -135,20 +134,15 @@ class Platform:
 
     def down(self, volumes: bool = False) -> None:
         self.compose.run(
-            "--profile",
-            "polaris",
-            "--profile",
-            "tools",
+            *CORE_PROFILES,
             *(arg for profile in STAGE_PROFILES for arg in ("--profile", profile)),
             "down",
             "--remove-orphans",
             *(["--volumes"] if volumes else []),
         )
 
-    # Access for setup steps and tests
-
     def s3_endpoint(self) -> str:
-        return f"http://{self.compose.host_address(S3_SERVICE, S3_PORT)}"
+        return f"http://{self.compose.host_address(S3_SERVICE, S3_CONTAINER_PORT)}"
 
     def polaris_url(self) -> str:
         return f"http://{self.compose.host_address('polaris', 8181)}"
@@ -205,7 +199,7 @@ class Platform:
                 {"Effect": "Allow", "Action": ["sts:AssumeRole"], "Resource": ["*"]},
             ],
         }
-        exp_bucket = self.config.bucket("exp-site")
+        exp_bucket = self.config.bucket(SITE_EXPORT_BUCKET)
         site_policy = {
             "Version": "2012-10-17",
             "Statement": [

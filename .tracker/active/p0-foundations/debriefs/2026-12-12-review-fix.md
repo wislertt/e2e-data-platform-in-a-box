@@ -1,0 +1,6 @@
+- **Navigation**: `.github/workflows/ci.yml` is managed: edit its editable blocks (`bake mc view .github/workflows/ci.yml`) and change generated jobs through `RootBakebook._get_zerv_flow_jobs` in `bakefile.py`; a file edit outside a block makes `bake mc sync` fail with a misleading "expected 'jobs:'" line.
+- **Repeated work**: changing both a managed file's editable block and its generated part needed `bake mc lock` with the old `bakefile.py`, then `bake mc sync` with the new one; one bake command could record the blocks and re-render in one step.
+- **Automated checks**: jactionlint's `concurrency-limits` rule demands a run-wide `concurrency:` in `ci.yml`, which would cancel a running deploy; `ci.yml` carries `# jactionlint ignore=concurrency-limits` and `tests/test_workflows.py` asserts the deploy jobs are not cancellable.
+- **Coding standards**: `undercurrents/platform/stores/protocol.py` names replace comments (`S3_CONTAINER_PORT`, `ObjectStore.state_volume`, `ObjectStore.vending_role_arn`); debriefs from before this run still say `sts_role_arn`.
+- **Tool economy**: the `trino` client pulls `lz4`, which has no Python 3.15 wheel and builds from source on `uv sync`.
+- **Read**: `CODING_STANDARDS.md`, `CONTRIBUTING.md`, `AGENTS.md`, `docs/agents/debrief.md`, `docs/agents/issue-tracker.md`

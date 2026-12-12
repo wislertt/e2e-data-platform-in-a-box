@@ -2,7 +2,7 @@
 
 An end-to-end batch and streaming data platform for payments, with fraud detection (real-time and batch) as the thread through every part. One command brings it up in local Docker. CI runs it end to end, deploys a static site, then tears it down, for $0: GitHub's free Actions, Pages, GHCR and Releases are the only cloud, and nothing runs 24/7.
 
-Work in progress: the repo holds its tooling and docs so far. The [roadmap](docs/reference/roadmap.md) lists the phases, what each builds and the cut line that ends it.
+Work in progress: the repo holds the platform core (object store, Polaris and its Postgres), the stage 2 (batch) and stage 5 (site) stubs, the staged run in CI that deploys the site, and the state store that carries `p` between business days. The [roadmap](docs/reference/roadmap.md) lists the phases, what each builds and the cut line that ends it.
 
 ## How it fits together
 
@@ -50,9 +50,9 @@ bake down [--volumes]     # stop it; --volumes also deletes its state
 bake e2e --business-day 2026-12-11 [--stage batch|site] [--catch-up]
                           # run the stages for one business day on the core, each stage's services stopped after;
                           # the site stage builds the Astro site into consumer/site/build/<compose project>/
-bake measure --stage streaming|batch|catalog|ai|site [--budget-gb 8]
-                          # run one stage's profile with its smoke workload on a throwaway core and write
-                          # measurements/<stage>.json (peak memory per container, total peak, image disk, duration);
+bake measure --stage streaming|batch|catalog|ai|site [--budget-gb 8] [--idle-seconds 30]
+                          # run one stage's profile on a throwaway core, idle and then with its smoke workload, and write
+                          # measurements/<stage>.json (peak memory per container, idle, workload and total peaks, image disk);
                           # fails when the total peak exceeds the budget
 bake state pull|push|list|rollback|reset
                           # p's state between business days; STATE_BACKEND=local (./.state/, default) or github-release
@@ -64,7 +64,7 @@ Until the image mirror has run, set `IMAGE_REGISTRY=` (empty) to pull each pinne
 
 ### Object store options
 
-`OBJECT_STORE` picks the object store: `rustfs` (the primary, default) or `seaweedfs` (the tested backup). Only RustFS runs the daily chain and the deploys. `.github/workflows/compat.yml` runs `bake conformance` and `uv run pytest tests/e2e` on SeaweedFS every Monday and on PRs that touch `undercurrents/platform/`; it keeps no artifact and produces no fixture.
+`OBJECT_STORE` picks the object store: `rustfs` (the primary, default) or `seaweedfs` (the tested backup). Only RustFS runs the daily chain and the deploys. `.github/workflows/compat.yml` runs `bake conformance` on both stores, and the stub chain (`tests/e2e/test_staged_run.py`, `tests/e2e/test_batch_stage.py`) on SeaweedFS, every Monday and on PRs that touch `undercurrents/platform/`; it keeps no artifact and produces no fixture.
 
 SeaweedFS 4.57 passes every conformance item, so the suite holds no expected failure for it. A gap found later becomes an expected failure (`xfail` with `strict=True` and a reason) in `tests/conformance/` and a line in the list below, never a skipped test.
 

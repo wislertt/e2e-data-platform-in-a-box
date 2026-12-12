@@ -4,7 +4,7 @@
 
 Blocked by: none beyond merged tickets
 
-Status: ready-for-agent
+Status: resolved
 
 - [x] `LICENSE` holds the Apache-2.0 text, the same as bakefile's; `pyproject.toml` sets `license = "Apache-2.0"` and the README names the licence.
 - [x] The roadmap lives at `docs/reference/roadmap.md`, and no README, spec, architecture or ADR link points at its old path.

@@ -1,4 +1,4 @@
-"""The backup object store runs only in the compat workflow: weekly and on PRs touching the platform, never in a deploy."""
+"""Workflow rules: where the backup object store runs, which runs may be cancelled, and what triggers measurement."""
 
 from pathlib import Path
 from typing import Any
@@ -31,13 +31,27 @@ def test_compat_runs_weekly_and_on_prs_touching_the_platform() -> None:
     assert "push" not in triggers
 
 
-def test_compat_runs_the_conformance_suite_and_the_stub_chain_on_seaweedfs() -> None:
-    workflow = load(COMPAT)
-    runs = "\n".join(step.get("run", "") for step in steps(workflow))
+def runs(job: dict[str, Any]) -> str:
+    return "\n".join(step.get("run", "") for step in job.get("steps", []))
 
-    assert workflow["env"]["OBJECT_STORE"] == "seaweedfs"
-    assert "bake conformance" in runs
-    assert "pytest tests/e2e" in runs
+
+def test_compat_runs_the_conformance_suite_and_the_stub_chain_on_seaweedfs() -> None:
+    seaweedfs = load(COMPAT)["jobs"]["seaweedfs"]
+
+    assert seaweedfs["env"]["OBJECT_STORE"] == "seaweedfs"
+    assert "bake conformance" in runs(seaweedfs)
+    assert "pytest tests/e2e/test_staged_run.py tests/e2e/test_batch_stage.py" in runs(
+        seaweedfs
+    )
+
+
+def test_compat_runs_only_the_conformance_suite_on_rustfs() -> None:
+    workflow = load(COMPAT)
+    rustfs = workflow["jobs"]["rustfs"]
+
+    assert "OBJECT_STORE" not in {**workflow.get("env", {}), **rustfs.get("env", {})}
+    assert "bake conformance" in runs(rustfs)
+    assert "tests/e2e" not in runs(rustfs)
 
 
 def test_compat_produces_nothing_to_keep() -> None:
@@ -47,9 +61,43 @@ def test_compat_produces_nothing_to_keep() -> None:
     assert "publish-site" not in COMPAT.read_text()
 
 
-def test_no_other_workflow_picks_the_object_store() -> None:
+def test_only_the_compat_seaweedfs_job_picks_the_object_store() -> None:
     others = [p.name for p in WORKFLOWS.glob("*.yml") if p != COMPAT]
+    compat = load(COMPAT)
+    compat_jobs = [
+        name for name, job in compat["jobs"].items() if "OBJECT_STORE" in str(job)
+    ]
 
     assert [
         name for name in others if "OBJECT_STORE" in (WORKFLOWS / name).read_text()
     ] == []
+    assert "OBJECT_STORE" not in compat.get("env", {})
+    assert compat_jobs == ["seaweedfs"]
+
+
+def test_a_deploy_is_never_cancelled_mid_run() -> None:
+    ci = load(WORKFLOWS / "ci.yml")
+    deploys = {
+        name: job
+        for name, job in ci["jobs"].items()
+        if job.get("uses", "").endswith("deploy-env.yml")
+    }
+
+    assert "concurrency" not in ci
+    assert sorted(deploys) == ["deploy-d", "deploy-n", "deploy-p"]
+    for name, job in deploys.items():
+        assert job["concurrency"]["cancel-in-progress"] is False
+        assert job["concurrency"]["group"].startswith(f"{name}-")
+
+
+def test_the_ci_checks_are_cancelled_by_a_newer_run() -> None:
+    jobs = load(WORKFLOWS / "ci.yml")["jobs"]
+
+    for name in ("test", "lint"):
+        assert jobs[name]["concurrency"]["cancel-in-progress"] is True
+
+
+def test_stage_measurement_runs_weekly_and_on_dispatch_only() -> None:
+    triggers = load(WORKFLOWS / "measure-stages.yml")["on"]
+
+    assert set(triggers) == {"schedule", "workflow_dispatch"}
