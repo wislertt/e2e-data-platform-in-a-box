@@ -50,6 +50,10 @@ bake down [--volumes]     # stop it; --volumes also deletes its state
 bake e2e --business-day 2026-12-11 [--stage batch|site] [--catch-up]
                           # run the stages for one business day on the core, each stage's services stopped after;
                           # the site stage builds the Astro site into consumer/site/build/<compose project>/
+bake measure --stage streaming|batch|catalog|ai|site [--budget-gb 8]
+                          # run one stage's profile with its smoke workload on a throwaway core and write
+                          # measurements/<stage>.json (peak memory per container, total peak, image disk, duration);
+                          # fails when the total peak exceeds the budget
 bake state pull|push|list|rollback|reset
                           # p's state between business days; STATE_BACKEND=local (./.state/, default) or github-release
 bake conformance          # the object store conformance suite on a throwaway core

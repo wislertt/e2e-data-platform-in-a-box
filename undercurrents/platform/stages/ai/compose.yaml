@@ -1,0 +1,39 @@
+# Stage 4 (AI), profile ai: Feast on the Redis online store and Ollama, run idle with a smoke workload by `bake measure` until P4 builds the pipelines.
+# The model-training tool is not picked yet (see the roadmap's open questions), so it has no service here; Redis comes from stages/streaming/compose.yaml.
+# Paths are relative to undercurrents/platform, the Compose project directory.
+services:
+    ollama:
+        image: ${IMAGE_OLLAMA:?run bake measure}
+        profiles: [ai]
+        healthcheck:
+            test: ["CMD", "ollama", "list"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    feast:
+        image: ${IMAGE_FEAST_FEATURE_SERVER:?run bake measure}
+        profiles: [ai]
+        depends_on:
+            redis:
+                condition: service_healthy
+        # feast apply writes into the repo folder, so it runs on a copy of the read-only mount
+        entrypoint:
+            [
+                "sh",
+                "-c",
+                "cp -r /feature_repo /tmp/repo && cd /tmp/repo && feast apply && exec feast serve --host 0.0.0.0 --port 6566",
+            ]
+        volumes:
+            - ./stages/ai/feature_repo:/feature_repo:ro
+        healthcheck:
+            test:
+                [
+                    "CMD",
+                    "python3",
+                    "-c",
+                    "import urllib.request; urllib.request.urlopen('http://localhost:6566/health')",
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 60

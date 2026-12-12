@@ -33,8 +33,8 @@ editable.test_os = "ubuntu-latest"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:4e3db54983f307b6adb8c4af3fde4cd5970dc0c4d5d61cd2aebac8793895252d"
-editable.repo = ".terraform/\n.state/\n"
+hash = "sha256:f3b03b076a655613c0da0bc69b83a81444b08816c0bd1981a4210a656ac06821"
+editable.repo = ".terraform/\n# bake measure writes one JSON per stage; CI keeps them as artifacts\n/measurements/\n.state/\n"
 
 [managed-content.".pre-commit-config.yaml"]
 template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"

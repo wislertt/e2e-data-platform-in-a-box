@@ -122,6 +122,8 @@ Proposed from the P0 fact check. The P0 spike pins the final set in the versions
 | Object store | RustFS 1.0.7; backup SeaweedFS 4.57                     |
 | Terraform    | 1.10 or later (S3 backend locking with `use_lockfile`)  |
 
+The images of stages 1, 3, 4 and 5 (Kafka, Debezium, a schema registry, Flink, Redis, OpenMetadata, OpenSearch, Ollama, Feast, Prometheus, Grafana) are pinned in the versions file only so that P0 can measure each stage's memory; each phase confirms or changes its own at phase start. The schema registry is Apicurio Registry until the P2 decision (see the roadmap's open questions).
+
 ## Platform config
 
 Compose starts the containers; Terraform creates what lives inside them once they are up.
@@ -280,7 +282,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
 
 - Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, managed `ci.yml` and `cd.yml`.
 - Each leaf folder of the tree is a SubBakebook with its own environment; `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
-- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance`, `github-settings` and `check-archived-repos`.
+- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down`, `conformance`, `measure`, `github-settings` and `check-archived-repos`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -306,7 +308,8 @@ A stage is a group of services that must run at the same time because they talk 
 | 5. observability and site   | Prometheus, Grafana, Astro site build                                                                                           | everything above                                            | dashboards, built site                                                          |
 
 - Core services run under every stage: the object store, Polaris and its Postgres, Airflow (from P1). Airflow orchestrates the work inside a stage; `bake` sequences the stages.
-- Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. P0 measures it.
+- Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. `bake measure --stage <name>` enforces it: it runs the stage's profile on the core with the stage's work (stages without pipelines run idle plus a smoke workload), samples `docker stats` about every 3 seconds, writes `measurements/<stage>.json` and fails over the budget (`--budget-gb`, default 8). `.github/workflows/measure-stages.yml` measures every stage on `ubuntu-24.04-arm` on PRs that touch `undercurrents/platform/` and weekly.
+- P0 measured every stage well under 8 GB (local Docker on an arm64 Mac, 2026-12-12; total peak, core included): streaming 3.0 GB, batch 2.5 GB, catalog 3.8 GB, AI 1.1 GB, site 1.8 GB. None needs a split yet. The AI figure leaves out the Ollama model and the training tool, so P4 re-measures it first; each phase re-measures its own stage under real load.
 - Streaming runs as a bounded job: Flink processes the day's CDC and stops with `--drain` to a savepoint, so Iceberg commits stay exactly-once. Event-to-alert latency is real and measured, but streaming does not run beside batch.
 - Real-time scoring in stage 1 uses the model trained in stage 4 the day before, as in production.
 - Day 1 has no model: stage 1 raises alerts with the Flink rules only until stage 4 has trained the first model, and the site marks those days as rules only.
@@ -453,6 +456,6 @@ The replicator and masker take two knobs, kept at demo scale:
 | push to `main` (a milestone)               | semantic-release version, GHCR images, deploy `d`, `n`, `p`                                                |
 | daily schedule                             | `p`'s next business day on `main`'s code, state snapshot, site                                             |
 | manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                        |
-| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up                                 |
+| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up, stage measurement              |
 
 GitHub disables scheduled workflows after 60 days without repo activity; accepted, the site shows the last run date.

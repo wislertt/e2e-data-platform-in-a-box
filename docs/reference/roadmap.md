@@ -16,7 +16,7 @@ Repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraf
 - Spike, on a `prototype/version-matrix` branch that never merges: Spark writes one Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its result, the versions file and a note on what failed along the way, is PR 3. Flink waits for P2.
 - Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds a site page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
 - Conformance tests for S3 against RustFS and SeaweedFS, including Terraform locking and STS.
-- Measure: `bake measure <stage>` brings up every stage's Compose profile with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase re-measures its stage under real load.
+- Measure: `bake measure --stage <stage>` brings up a stage's Compose profile with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase re-measures its stage under real load.
 - `bakelib_next/` starts with the GitHub settings task and the archived-repo check.
 - Cut line: hello site deployed to `d`, `n` and `p` from a staged run with state carried between two runs.
 
@@ -96,4 +96,4 @@ Raised in the 2026-12-11 review (job market and feasibility), not yet decided:
 - Feast and Evidently: keep in P4, or move to stretch with real-time scoring on a plain Redis lookup.
 - Kubernetes (kind, two or three services) promoted from stretch to the end of P3, for platform roles.
 - Smaller adds from the review: batch and streaming reconciliation test, `bake backfill <from> <to>`, an erasure scenario plus Trino access control and masked views, freshness and latency SLOs with alerts, Loki and Tempo, dbt slim CI, named supply-chain tools (Renovate, Trivy, SBOM, cosign), a cost page, a "start here" page that follows one fraud event.
-- Schema registry: Confluent Schema Registry (Confluent Community License) or an Apache-licensed one (Apicurio, Karapace). Folds into the P2 backup decision.
+- Schema registry: Confluent Schema Registry (Confluent Community License) or an Apache-licensed one (Apicurio, Karapace). Folds into the P2 backup decision. P0 measures stage 1 with Apicurio Registry, the heavier JVM option.

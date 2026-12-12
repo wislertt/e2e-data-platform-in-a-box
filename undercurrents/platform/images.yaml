@@ -11,6 +11,21 @@ images:
     seaweedfs: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     spark: apache/spark:4.1.4-java21-python3@sha256:847f91f8bb2f28d632064dfe632d423020f8fd60b27c7704c0e5bf5b0c6432c7
     trino: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
+    # stage 1 (streaming), measured only until P2 builds its pipelines
+    kafka: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    debezium-connect: quay.io/debezium/connect:3.7.1@sha256:40a91873fa41bc31d14c94e9e211eed7af0c036a004e1776a869e409c7d2e2dd
+    apicurio-registry: apicurio/apicurio-registry:3.4.0@sha256:fa2fbfa12a5ab05d76366b91081e50824effb592894487a78c60e454da6533b4
+    flink: flink:2.3.1-java21@sha256:f62753478f32e469e09e9347485ebfc0cb6e07d12f7894e5f19d423d6ddb61cc
+    redis: redis:8.12.2@sha256:e490f9a6ba3361161b216cfd6f2fc4126c6e41d63b4c3611fb36dd3f14757030
+    # stage 3 (catalog), measured only until P3 builds its pipelines
+    openmetadata-server: openmetadata/server:2.1.1@sha256:ea4869d6f36129ede1d33f2090c011bd436181718d70e8bbc061c075dd61d0bc
+    opensearch: opensearchproject/opensearch:3.4.0@sha256:1647ce2e07371f1ac8bbad28890a64ef77c5a694a61f656120f0ace09e66bf48
+    # stage 4 (AI), measured only until P4 builds its pipelines
+    ollama: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+    feast-feature-server: quay.io/feastdev/feature-server:0.69.0@sha256:5e8df23c30c22124945e4a2b8aecd9deba2114ee88f692b21975a25b493cfd21
+    # stage 5 (observability and site), measured only until P3 builds its dashboards
+    prometheus: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    grafana: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
 jars:
     org.apache.iceberg:iceberg-spark-runtime-4.1_2.13: 1.12.0
     org.apache.iceberg:iceberg-aws-bundle: 1.12.0
@@ -24,5 +39,16 @@ upstreams:
     seaweedfs: seaweedfs/seaweedfs
     spark: apache/spark-docker
     trino: trinodb/trino
+    kafka: apache/kafka
+    debezium-connect: debezium/container-images
+    apicurio-registry: Apicurio/apicurio-registry
+    flink: apache/flink-docker
+    redis: redis/docker-library-redis
+    openmetadata-server: open-metadata/OpenMetadata
+    opensearch: opensearch-project/OpenSearch
+    ollama: ollama/ollama
+    feast-feature-server: feast-dev/feast
+    prometheus: prometheus/prometheus
+    grafana: grafana/grafana
     org.apache.iceberg:iceberg-spark-runtime-4.1_2.13: apache/iceberg
     org.apache.iceberg:iceberg-aws-bundle: apache/iceberg

@@ -1,0 +1,81 @@
+name: measure-stages
+
+on:
+    pull_request:
+        paths:
+            - undercurrents/platform/**
+            - bakefile.py
+            - .github/workflows/measure-stages.yml
+    schedule:
+        - cron: "0 4 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: measure-stages-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
+
+defaults:
+    run:
+        shell: bash
+
+env:
+    IMAGE_REGISTRY: ghcr.io/${{ github.repository }}
+
+jobs:
+    measure:
+        name: measure-${{ matrix.stage }}
+        strategy:
+            fail-fast: false
+            matrix:
+                stage: [streaming, batch, catalog, ai, site]
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        steps:
+            - name: free-disk
+              # the stage's images do not fit beside the runner's preinstalled toolchains
+              run: |
+                  sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium
+                  sudo docker image prune --all --force > /dev/null
+                  df -h /
+
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  install_args: terraform uv
+
+            - name: install-dependencies
+              run: |
+                  uv sync --frozen
+                  echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: login-ghcr
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
+
+            - name: measure
+              env:
+                  STAGE: ${{ matrix.stage }}
+              run: bake measure --stage "$STAGE"
+
+            - name: upload-measurement
+              # an over-budget stage still writes its measurement before failing
+              if: ${{ always() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: measurement-${{ matrix.stage }}
+                  path: measurements/${{ matrix.stage }}.json
+                  if-no-files-found: error
+                  retention-days: 90

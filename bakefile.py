@@ -38,6 +38,7 @@ from bakelib_next.github_settings import (
 from bakelib_next.state_store import StateSpace
 
 from undercurrents.platform.core import state_volumes
+from undercurrents.platform.core.measure import GB, DockerProbe, measure, report
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.images import (
     VERSIONS_FILE,
@@ -47,13 +48,21 @@ from undercurrents.platform.images import (
     mirror,
     render_env,
 )
+from undercurrents.platform.stages.ai import smoke as ai_smoke
 from undercurrents.platform.stages.batch import stage as batch_stage
+from undercurrents.platform.stages.catalog import smoke as catalog_smoke
 from undercurrents.platform.stages.site import pages
+from undercurrents.platform.stages.site import smoke as site_smoke
 from undercurrents.platform.stages.site import stage as site_stage
+from undercurrents.platform.stages.streaming import smoke as streaming_smoke
 from undercurrents.platform.stores.protocol import ObjectStoreName
 
 IMAGES_ENV_FILE = VERSIONS_FILE.parent / ".env.images"
 REPO = VERSIONS_FILE.parents[2]
+MEASUREMENTS_DIR = REPO / "measurements"
+# its own Compose project, since a measurement ends by deleting the stage's volumes
+MEASURE_PROJECT = "e2e-measure"
+MEASURE_DAY = date(2026, 1, 2)
 
 SQUASH_PULL_REQUEST = {
     "type": "pull_request",
@@ -104,6 +113,15 @@ GITHUB_SETTINGS = GitHubSettings(
 class Stage(StrEnum):
     # in run order
     batch = "batch"
+    site = "site"
+
+
+class MeasuredStage(StrEnum):
+    # every stage's Compose profile, in run order
+    streaming = "streaming"
+    batch = "batch"
+    catalog = "catalog"
+    ai = "ai"
     site = "site"
 
 
@@ -170,10 +188,9 @@ class RootBakebook(
     @stepped_command(fail_fast=True)
     def up(self, **_: Unpack[SteppedOptions]) -> Steps[Step]:
         """Bring up the platform core (object store, Polaris, Postgres) and set it up; a rerun changes nothing."""
-        return self._get_up_steps()
+        return self._get_up_steps(self.platform())
 
-    def _get_up_steps(self) -> Steps[Step]:
-        platform = self.platform()
+    def _get_up_steps(self, platform: Platform) -> Steps[Step]:
 
         def changed(what: str, result: bool | list[str]) -> Skip | None:
             if not result:
@@ -225,7 +242,7 @@ class RootBakebook(
 
         stages = {Stage.batch: batch, Stage.site: site}
         selected = [stage] if stage else list(Stage)
-        steps = self._get_up_steps()
+        steps = self._get_up_steps(platform)
         for d in days:
             suffix = f"-{d}" if len(days) > 1 else ""
             steps = steps.add(
@@ -235,6 +252,70 @@ class RootBakebook(
                 }
             )
         return steps
+
+    @stepped_command(fail_fast=True)
+    def measure(
+        self,
+        stage: Annotated[
+            MeasuredStage, typer.Option(help="Stage whose Compose profile to measure")
+        ],
+        budget_gb: Annotated[
+            float,
+            typer.Option(
+                help="Fail when the stage's total peak memory exceeds this many GB",
+                envvar="MEASURE_BUDGET_GB",
+            ),
+        ] = 8.0,
+        output_dir: Annotated[
+            Path, typer.Option(help="Folder to write <stage>.json to")
+        ] = MEASUREMENTS_DIR,
+        **_: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        """Run a stage's profile on a throwaway core with its smoke workload, sample its memory, and hold it to the budget."""
+        platform = self.platform(
+            project=os.environ.get("COMPOSE_PROJECT_NAME") or MEASURE_PROJECT
+        )
+        loaded_at = datetime(2026, 1, 2, tzinfo=UTC)
+        workloads = {
+            MeasuredStage.streaming: lambda: streaming_smoke.run(platform),
+            MeasuredStage.batch: lambda: batch_stage.run(
+                platform, MEASURE_DAY, loaded_at
+            ),
+            MeasuredStage.catalog: lambda: catalog_smoke.run(platform),
+            MeasuredStage.ai: lambda: ai_smoke.run(platform),
+            MeasuredStage.site: lambda: site_smoke.run(platform),
+        }
+
+        def measure_stage() -> None:
+            try:
+                measurement = measure(
+                    stage.value,
+                    workloads[stage],
+                    DockerProbe(platform.project, platform.stage_images(stage)),
+                    budget_bytes=round(budget_gb * GB),
+                )
+            except Exception:
+                platform.compose.run(
+                    *platform.stage_profile(stage), "logs", "--tail", "50", check=False
+                )
+                raise
+            finally:
+                platform.down(volumes=True)
+            print(measurement.summary_table())
+            summary = os.environ.get("GITHUB_STEP_SUMMARY")
+            path = report(measurement, output_dir, Path(summary) if summary else None)
+            print(f"wrote {path}")
+
+        steps = Steps({"pull": Step(lambda: platform.pull_stage(stage))})
+        steps.add(self._get_up_steps(platform))
+        if stage is MeasuredStage.site:
+
+            def prepare_batch() -> None:
+                batch_stage.run(platform, MEASURE_DAY, loaded_at)
+
+            # the site exports what stage 2 wrote, so the batch stub runs first, unmeasured
+            steps.add({"prepare-batch": Step(prepare_batch)})
+        return steps.add({"measure": Step(measure_stage)})
 
     @command()
     def down(self, volumes: bool = False) -> None:
@@ -296,12 +377,13 @@ class RootBakebook(
     def _get_upstream_repos(self) -> list[str]:
         return load_upstream_repos()
 
-    def platform(self) -> Platform:
+    def platform(self, project: str | None = None) -> Platform:
         """The platform core, with its images env file written for the current IMAGE_REGISTRY."""
         self.images_env(output=IMAGES_ENV_FILE)
         return Platform(
             env=str(self.env),
             object_store=self.object_store,
+            project=project,
             images_env=IMAGES_ENV_FILE,
         )
 

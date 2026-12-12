@@ -1,0 +1,71 @@
+# Stage 3 (catalog), profile catalog: OpenMetadata with OpenSearch, run idle with a smoke workload by `bake measure` until P3 builds the pipelines.
+# Its ingestion runs from Airflow in P3, so OpenMetadata's own Airflow-based ingestion image is not here.
+services:
+    catalog-postgres:
+        image: ${IMAGE_POSTGRES:?run bake measure}
+        profiles: [catalog]
+        environment:
+            POSTGRES_USER: openmetadata_user
+            POSTGRES_PASSWORD: openmetadata_password
+            POSTGRES_DB: openmetadata_db
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U openmetadata_user -d openmetadata_db"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    opensearch:
+        image: ${IMAGE_OPENSEARCH:?run bake measure}
+        profiles: [catalog]
+        environment:
+            discovery.type: single-node
+            DISABLE_SECURITY_PLUGIN: "true"
+            DISABLE_INSTALL_DEMO_CONFIG: "true"
+            OPENSEARCH_JAVA_OPTS: -Xms1g -Xmx1g
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl --fail --silent 'http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=1s' > /dev/null",
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+
+    openmetadata-migrate:
+        image: ${IMAGE_OPENMETADATA_SERVER:?run bake measure}
+        profiles: [catalog]
+        command: ./bootstrap/openmetadata-ops.sh migrate
+        depends_on:
+            catalog-postgres:
+                condition: service_healthy
+            opensearch:
+                condition: service_healthy
+        environment: &openmetadata
+            DB_DRIVER_CLASS: org.postgresql.Driver
+            DB_SCHEME: postgresql
+            DB_HOST: catalog-postgres
+            DB_PORT: "5432"
+            DB_USER: openmetadata_user
+            DB_USER_PASSWORD: openmetadata_password
+            OM_DATABASE: openmetadata_db
+            SEARCH_TYPE: opensearch
+            ELASTICSEARCH_HOST: opensearch
+            ELASTICSEARCH_PORT: "9200"
+            ELASTICSEARCH_SCHEME: http
+            # no Airflow before P1, and OpenMetadata's ingestion runs from it
+            PIPELINE_SERVICE_CLIENT_ENABLED: "false"
+            OPENMETADATA_HEAP_OPTS: -Xms1g -Xmx1g
+
+    openmetadata:
+        image: ${IMAGE_OPENMETADATA_SERVER:?run bake measure}
+        profiles: [catalog]
+        depends_on:
+            openmetadata-migrate:
+                condition: service_completed_successfully
+        environment: *openmetadata
+        healthcheck:
+            test: ["CMD", "wget", "-q", "--spider", "http://localhost:8586/healthcheck"]
+            interval: 5s
+            timeout: 5s
+            retries: 90

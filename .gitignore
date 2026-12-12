@@ -343,4 +343,6 @@ __marimo__/
 
 # Your own entries go below
 .terraform/
+# bake measure writes one JSON per stage; CI keeps them as artifacts
+/measurements/
 .state/

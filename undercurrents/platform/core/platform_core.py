@@ -19,7 +19,8 @@ from undercurrents.platform.stores.protocol import (
 )
 
 IMAGES_ENV = PLATFORM_DIR / ".env.images"
-STAGE_PROFILES = ("batch", "site")
+# in run order
+STAGE_PROFILES = ("streaming", "batch", "catalog", "ai", "site")
 STAGE_COMPOSE_FILES = tuple(
     PLATFORM_DIR / "stages" / profile / "compose.yaml" for profile in STAGE_PROFILES
 )
@@ -117,6 +118,20 @@ class Platform:
     def state_volumes(self) -> tuple[str, ...]:
         """The Compose volumes that hold the state: the object store's and Polaris's Postgres."""
         return (self.store.data_volume, "postgres-data")
+
+    def stage_profile(self, profile: str) -> tuple[str, ...]:
+        """The Compose profile flags that select a stage's services plus the core's."""
+        return ("--profile", "polaris", "--profile", "tools", "--profile", profile)
+
+    def pull_stage(self, profile: str) -> None:
+        self.compose.run(*self.stage_profile(profile), "pull", "--quiet")
+
+    def stage_images(self, profile: str) -> list[str]:
+        """Every image a stage's job runs: the core's, its setup tools' and the stage profile's."""
+        out = self.compose.run(
+            *self.stage_profile(profile), "config", "--images", capture=True
+        ).stdout
+        return sorted(set(out.split()))
 
     def down(self, volumes: bool = False) -> None:
         self.compose.run(

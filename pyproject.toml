@@ -35,15 +35,18 @@ known_first_party = ["undercurrents"]
 bakefile = ["bake", "bakelib"]
 
 [tool.deptry.per_rule_ignores]
-# imported only by jobs that run inside the Spark image
-DEP001 = ["pyspark"]
+# imported only by jobs that run inside the Spark and Feast images
+DEP001 = ["feast", "pyspark"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 
 [[tool.ty.overrides]]
-# Spark jobs run inside the Spark image, whose pyspark this venv does not have
-include = ["undercurrents/platform/stages/batch/spark/**"]
+# Spark jobs and Feast definitions run inside their images, whose pyspark and feast this venv does not have
+include = [
+  "undercurrents/platform/stages/ai/feature_repo/**",
+  "undercurrents/platform/stages/batch/spark/**"
+]
 
 [tool.ty.overrides.rules]
 import-not-found = "ignore"

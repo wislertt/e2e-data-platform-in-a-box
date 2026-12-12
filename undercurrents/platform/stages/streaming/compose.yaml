@@ -1,0 +1,109 @@
+# Stage 1 (streaming), profile streaming: the P2 services, run idle with a smoke workload by `bake measure` until P2 builds the pipelines.
+# Not here yet, since they have no image before P2 and P4: the Go service and simulator, the Java market connector, the scoring service.
+services:
+    oltp-postgres:
+        image: ${IMAGE_POSTGRES:?run bake measure}
+        profiles: [streaming]
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: postgres
+            POSTGRES_DB: payments
+        command: ["postgres", "-c", "wal_level=logical"]
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres -d payments"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    kafka:
+        image: ${IMAGE_KAFKA:?run bake measure}
+        profiles: [streaming]
+        environment:
+            KAFKA_NODE_ID: 1
+            KAFKA_PROCESS_ROLES: broker,controller
+            KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+            KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+            KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+            KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+            KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+            KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+            KAFKA_HEAP_OPTS: -Xms1g -Xmx1g
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null",
+                ]
+            interval: 5s
+            timeout: 20s
+            retries: 30
+
+    debezium-connect:
+        image: ${IMAGE_DEBEZIUM_CONNECT:?run bake measure}
+        profiles: [streaming]
+        depends_on:
+            kafka:
+                condition: service_healthy
+            oltp-postgres:
+                condition: service_healthy
+        environment:
+            BOOTSTRAP_SERVERS: kafka:9092
+            GROUP_ID: connect
+            CONFIG_STORAGE_TOPIC: connect-configs
+            OFFSET_STORAGE_TOPIC: connect-offsets
+            STATUS_STORAGE_TOPIC: connect-status
+            HEAP_OPTS: -Xms256m -Xmx1g
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://localhost:8083/connectors > /dev/null"]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+
+    schema-registry:
+        image: ${IMAGE_APICURIO_REGISTRY:?run bake measure}
+        profiles: [streaming]
+        environment:
+            JAVA_OPTS_APPEND: -Xms256m -Xmx512m
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl --fail --silent http://localhost:8080/apis/registry/v3/system/info > /dev/null",
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+
+    flink-jobmanager:
+        image: ${IMAGE_FLINK:?run bake measure}
+        profiles: [streaming]
+        command: jobmanager
+        environment:
+            FLINK_PROPERTIES: "jobmanager.rpc.address: flink-jobmanager"
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://localhost:8081/overview > /dev/null"]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+
+    flink-taskmanager:
+        image: ${IMAGE_FLINK:?run bake measure}
+        profiles: [streaming]
+        command: taskmanager
+        depends_on:
+            flink-jobmanager:
+                condition: service_healthy
+        environment:
+            FLINK_PROPERTIES: "jobmanager.rpc.address: flink-jobmanager"
+
+    # the online store: stage 1's scoring service reads what stage 4's Feast writes
+    redis:
+        image: ${IMAGE_REDIS:?run bake measure}
+        profiles: [streaming, ai]
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 2s
+            timeout: 5s
+            retries: 30

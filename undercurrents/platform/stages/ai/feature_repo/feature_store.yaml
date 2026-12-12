@@ -1,0 +1,11 @@
+# A one-view feature repo for the stage 4 smoke workload; P4 replaces it with the real features.
+project: pay_smoke
+# the repo folder is mounted read-only
+registry: /tmp/registry.db
+provider: local
+online_store:
+    type: redis
+    connection_string: redis:6379
+offline_store:
+    type: file
+entity_key_serialization_version: 3
