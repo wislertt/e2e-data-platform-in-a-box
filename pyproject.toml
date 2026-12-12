@@ -6,7 +6,8 @@ readme = "README.md"
 classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.15"
 dependencies = [
-  "bakefile[lib]>=0.0.105"
+  "bakefile[lib]>=0.0.105",
+  "pyyaml>=6.0.4"
 ]
 
 [dependency-groups]
@@ -18,8 +19,14 @@ dev = [
   "toml-sort>=0.24.3"
 ]
 
+[tool.deptry]
+known_first_party = ["undercurrents"]
+
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 [tool.uv]
 package = false

@@ -1,0 +1,82 @@
+name: mirror-images
+
+on:
+    push:
+        branches: [main]
+        paths: [undercurrents/platform/images.yaml]
+    pull_request:
+        paths: [undercurrents/platform/images.yaml]
+    schedule:
+        - cron: "0 2 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: mirror-images
+    cancel-in-progress: false
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    mirror:
+        name: mirror
+        # a fork's token cannot write packages
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        permissions:
+            contents: read
+            packages: write # push the mirrored images to GHCR
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  install_args: crane uv
+
+            - name: install-dependencies
+              run: |
+                  uv sync --frozen
+                  echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: login-ghcr
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: crane auth login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
+
+            - name: login-docker-hub
+              # a read-only pull token, so a repository secret; an environment would gate the schedule
+              # jactionlint ignore=secrets-outside-env
+              env:
+                  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+                  DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+              run: |
+                  if [ -z "$DOCKERHUB_TOKEN" ]; then
+                      echo "no DOCKERHUB_TOKEN, pulling from Docker Hub anonymously"
+                      exit 0
+                  fi
+                  crane auth login index.docker.io --username "$DOCKERHUB_USERNAME" --password-stdin <<< "$DOCKERHUB_TOKEN"
+
+            - name: mirror
+              run: bake mirror-images
+
+            - name: check-anonymous-pull
+              run: |
+                  bake images-env
+                  anonymous=$(mktemp -d)
+                  failed=0
+                  while IFS='=' read -r name ref; do
+                      if ! DOCKER_CONFIG=$anonymous crane manifest "$ref" > /dev/null; then
+                          echo "::error::$name: $ref is not pullable without login; set its GHCR package to public"
+                          failed=1
+                      fi
+                  done < undercurrents/platform/.env.images
+                  exit "$failed"

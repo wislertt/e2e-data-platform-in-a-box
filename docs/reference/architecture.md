@@ -70,14 +70,15 @@ undercurrents/
    env-data/               Python: replicator and masker (p to n, p to d), scale and rate knobs
    observability/          Grafana dashboards, alerts, DLQ monitors
    orchestration/          Python: Airflow 3 DAGs
-   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml
+   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml and its Python mirror
+   security/               secrets.yaml: every secret by name and purpose
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib
 ```
 
 - Flyte lives in `consumer/ml/` with the ML team; Airflow in `undercurrents/` drives the platform.
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
 - Spin-up order: `undercurrents/platform`, `generation`, `producer` 1, 2, 3, `consumer`. `bake e2e` encodes it and the README diagram shows it.
-- Security has no folder yet: CI scanning, pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
+- Security holds only the secrets list (`undercurrents/security/secrets.yaml`) so far; the rest has no folder yet: CI scanning, pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
 
 Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs); Rust (absent from data engineering postings, and Java covers the connector).
 
@@ -355,7 +356,8 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 ## Images
 
 - One versions file, `undercurrents/platform/images.yaml`, lists every image as `name:tag@digest` plus the Iceberg jar versions. Compose reads image names from a `bake`-generated env file, so local runs and CI pull the same digests.
-- A mirror job copies each image, all architectures, to public GHCR with `crane copy`. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
+- `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=ghcr.io/wislertt/e2e-data-platform-in-a-box/<key>:<tag>@<digest>` line per image (`<KEY>` is the `images.yaml` key in upper snake case). Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` points the file at another registry, such as a local one.
+- A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
 - Renovate bumps digests in batched weekly PRs (a custom regex manager for `images.yaml`) and the runner label (its `github-runners` datasource).
@@ -395,7 +397,7 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows).
 ### Secrets
 
 - P0 needs no secrets: the mirror pulls anonymously and every other job uses `GITHUB_TOKEN`.
-- Every secret the repo will need is named in one file, read as environment variables, with its purpose: an optional Docker Hub token, the Claude key (P4). That list is the seam for the bakefile backlog item "Secrets from one source: Bitwarden": when it lands, Bitwarden fills those variables, with one seed secret in GitHub.
+- Every secret the repo will need is named in one file, [`undercurrents/security/secrets.yaml`](../../undercurrents/security/secrets.yaml), read as environment variables, with its purpose: an optional Docker Hub token, the Claude key (P4). That list is the seam for the bakefile backlog item "Secrets from one source: Bitwarden": when it lands, Bitwarden fills those variables, with one seed secret in GitHub.
 
 ### Environment data
 

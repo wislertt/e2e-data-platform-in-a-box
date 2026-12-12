@@ -244,6 +244,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bakefile", extra = ["lib"] },
+    { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
@@ -256,7 +257,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" }]
+requires-dist = [
+    { name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
+]
 
 [package.metadata.requires-dev]
 dev = [

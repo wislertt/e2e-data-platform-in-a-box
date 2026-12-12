@@ -41,3 +41,27 @@ def test_env_outside_the_set_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ENV", "dev")
     with pytest.raises(ValueError, match="No bakebook found with env='dev'"):
         load_bakefile()
+
+
+def test_images_env_points_at_the_registry_in_image_registry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("IMAGE_REGISTRY", "localhost:5000/mirror")
+    output = tmp_path / ".env.images"
+
+    load_bakefile().bakebook.images_env(output=output)
+
+    assert (
+        "IMAGE_TRINO=localhost:5000/mirror/trino:484@sha256:"
+        "0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1\n"
+    ) in output.read_text()
+
+
+def test_images_env_defaults_to_the_public_ghcr_mirror(tmp_path: Path) -> None:
+    output = tmp_path / ".env.images"
+
+    load_bakefile().bakebook.images_env(output=output)
+
+    assert output.read_text().startswith(
+        "IMAGE_POSTGRES=ghcr.io/wislertt/e2e-data-platform-in-a-box/postgres:18.7@sha256:"
+    )
