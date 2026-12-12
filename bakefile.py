@@ -30,13 +30,16 @@ from undercurrents.platform.images import (
     render_env,
 )
 from undercurrents.platform.stages.batch import stage as batch_stage
+from undercurrents.platform.stages.site import stage as site_stage
 from undercurrents.platform.stores.protocol import ObjectStoreName
 
 IMAGES_ENV_FILE = VERSIONS_FILE.parent / ".env.images"
 
 
 class Stage(StrEnum):
+    # in run order
     batch = "batch"
+    site = "site"
 
 
 BusinessDayOption = Annotated[
@@ -129,7 +132,10 @@ class RootBakebook(
             row = batch_stage.run(platform, day, loaded_at=datetime.now(UTC))
             print(f"stage batch: raw.hello holds {row}")
 
-        stages = {Stage.batch: batch}
+        def site() -> None:
+            print(f"stage site: built {site_stage.run(platform)}")
+
+        stages = {Stage.batch: batch, Stage.site: site}
         selected = [stage] if stage else list(Stage)
         return self._get_up_steps().add(
             {f"stage-{s.value}": Step(stages[s]) for s in selected}

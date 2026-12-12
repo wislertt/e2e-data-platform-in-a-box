@@ -19,8 +19,10 @@ from undercurrents.platform.stores.protocol import (
 )
 
 IMAGES_ENV = PLATFORM_DIR / ".env.images"
-STAGE_COMPOSE_FILES = (PLATFORM_DIR / "stages" / "batch" / "compose.yaml",)
-STAGE_PROFILES = ("batch",)
+STAGE_PROFILES = ("batch", "site")
+STAGE_COMPOSE_FILES = tuple(
+    PLATFORM_DIR / "stages" / profile / "compose.yaml" for profile in STAGE_PROFILES
+)
 REGION = "us-east-1"
 
 
@@ -33,6 +35,8 @@ class LocalCredentials:
     polaris_root_secret: str = "s3cr3t"
     polaris_store_user: str = "sa-polaris"
     polaris_store_secret: str = "sa-polaris-store"
+    site_store_user: str = "sa-site"
+    site_store_secret: str = "sa-site-store"
 
 
 class Platform:
@@ -132,6 +136,11 @@ class Platform:
             self.s3_endpoint(), self.store.root_user, self.store.root_secret, REGION
         )
 
+    def s3_site(self) -> S3:
+        """The store as the site build, which may only use the `exp` bucket."""
+        c = self.credentials
+        return S3(self.s3_endpoint(), c.site_store_user, c.site_store_secret, REGION)
+
     def polaris(self) -> Polaris:
         return Polaris(self.polaris_url(), "root", self.credentials.polaris_root_secret)
 
@@ -174,8 +183,25 @@ class Platform:
                 {"Effect": "Allow", "Action": ["sts:AssumeRole"], "Resource": ["*"]},
             ],
         }
+        exp_bucket = self.config.bucket("exp-site")
+        site_policy = {
+            "Version": "2012-10-17",
+            "Statement": [
+                {
+                    "Effect": "Allow",
+                    "Action": ["s3:*"],
+                    "Resource": [
+                        f"arn:aws:s3:::{exp_bucket}",
+                        f"arn:aws:s3:::{exp_bucket}/*",
+                    ],
+                }
+            ],
+        }
         c = self.credentials
-        return [StoreUser(c.polaris_store_user, c.polaris_store_secret, policy)]
+        return [
+            StoreUser(c.polaris_store_user, c.polaris_store_secret, policy),
+            StoreUser(c.site_store_user, c.site_store_secret, site_policy),
+        ]
 
 
 def _credential_variable(principal: str) -> str:

@@ -1,0 +1,17 @@
+# Stage 5 (observability and site), profile site: Evidence builds the site from the stage's exp exports.
+# Paths are relative to undercurrents/platform, the Compose project directory. bake mounts the exports at /exp and the output at /out.
+services:
+    site:
+        image: ${IMAGE_NODE:?run bake e2e}
+        profiles: [site]
+        environment:
+            SEND_ANONYMOUS_USAGE_STATS: "no"
+        entrypoint: [sh, /job/build_site.sh]
+        volumes:
+            - ../../consumer/site:/src:ro
+            - ./stages/site/job:/job:ro
+            # caches npm downloads between runs; not part of the state
+            - site-work:/work
+
+volumes:
+    site-work:

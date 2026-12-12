@@ -4,10 +4,10 @@
 
 Blocked by: 07
 
-Status: ready-for-agent
+Status: resolved
 
-- [ ] The export follows the `<prefix>__<name>` rule outside the catalog.
-- [ ] `bake e2e` runs the stages in order, each starting and stopping its own profile.
-- [ ] Two runs for consecutive business days show row count 1, then 2, and the right last business day on the built page.
-- [ ] A run with no state rebuilds from the seed.
-- [ ] This is the local form of the main acceptance test (the staged run seam).
+- [x] The export follows the `<prefix>__<name>` rule outside the catalog.
+- [x] `bake e2e` runs the stages in order, each starting and stopping its own profile.
+- [x] Two runs for consecutive business days show row count 1, then 2, and the right last business day on the built page.
+- [x] A run with no state rebuilds from the seed.
+- [x] This is the local form of the main acceptance test (the staged run seam).

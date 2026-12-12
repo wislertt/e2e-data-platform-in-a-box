@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.iceberg_catalog import catalog
+from undercurrents.platform.core.catalog import catalog
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.core.terraform import CORE_DIR
 

@@ -1,0 +1,6 @@
+.evidence/
+.svelte-kit/
+build/
+exp/
+node_modules/
+static/data/

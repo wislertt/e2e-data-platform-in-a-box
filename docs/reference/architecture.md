@@ -75,7 +75,7 @@ undercurrents/
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib
 ```
 
-- Flyte lives in `consumer/ml/` with the ML team; Airflow in `undercurrents/` drives the platform.
+- Flyte lives with the ML team in `consumer/`, folder `ml/`; Airflow in `undercurrents/` drives the platform.
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
 - Spin-up order: `undercurrents/platform`, `generation`, `producer` 1, 2, 3, `consumer`. `bake e2e` encodes it and the README diagram shows it.
 - Security holds only the secrets list (`undercurrents/security/secrets.yaml`) so far; the rest has no folder yet: CI scanning, pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.

@@ -12,3 +12,6 @@ principals:
         write: [raw, int]
     sa-trino:
         read: [raw, int, stg, fact, dim, mart]
+    # the site build; the stage 5 stub reads raw.hello until the site reads mart tables
+    sa-site:
+        read: [raw]

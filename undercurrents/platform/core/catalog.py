@@ -1,13 +1,19 @@
+"""Iceberg catalog access from this machine, as one Polaris principal, with vended storage credentials."""
+
+from typing import TYPE_CHECKING
+
 from pyiceberg.catalog.rest import RestCatalog
 from pyiceberg.io import FileIO
 from pyiceberg.typedef import EMPTY_DICT, Properties
 
-from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.core.polaris import principal_credentials
+
+if TYPE_CHECKING:
+    from undercurrents.platform.core.platform_core import Platform
 
 
 class HostCatalog(RestCatalog):
-    """Polaris hands out the store's in-network endpoint; tests on the host reach the same store on its published port."""
+    """Polaris hands out the store's in-network endpoint; code on the host reaches the same store on its published port."""
 
     host_s3_endpoint = ""
 
