@@ -40,6 +40,13 @@ The simulator plans dated scenarios. The daily `p` run meets them in calendar or
 
 The top level splits by ownership, using the lifecycle and undercurrents of _Fundamentals of Data Engineering_ (Reis and Housley): generation, producer, consumer and undercurrents, as [GLOSSARY.md](../../GLOSSARY.md) defines them.
 
+Each leaf folder stands for one repo in a real data platform: one owning team, one toolchain, its own sub bakebook and its own tests. The folders above the leaves only group repos by ownership, like teams in a GitHub org. Versioning and release stay one process for the whole repo.
+
+- A Python leaf is its own project, with its own `pyproject.toml`, lockfile and environment; there is no uv workspace.
+- It uses another leaf's code only as a declared dependency, through a path source under `[tool.uv.sources]`, for example `data-kit = { path = "../data-kit", editable = true }`. Never through `sys.path`, `pythonpath` or a relative import.
+- Leaves that are not Python depend on each other only through data contracts (tables, topics, APIs).
+- Not built yet: the P0 code still runs from the root project with `pythonpath = ["."]`, and `bakelib_next/` is a uv workspace member. A follow-up moves it to this layout.
+
 No numbers at the top level. Inside `producer/`, numbers give the real order (ingestion, transformation, serving), which alphabetical sorting would scramble. A `storage/` folder is added only when it has content of its own: buckets and topics are Terraform in the platform (see "Platform config"), and table definitions live with the job that writes them.
 
 Data contracts sit at the two boundaries: generation to producer (CDC and event contracts) and producer to consumer (data product contracts).
@@ -287,7 +294,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
     3. Its own tests, inside the folder, so they move with it.
-    4. A local package in a uv workspace, imported as `bakelib_next`, so porting is moving the folder and changing the import.
+    4. Its own Python project, linked by a path source like any other leaf (see "Layout") and imported as `bakelib_next`, so porting is moving the folder and changing the dependency.
     5. A stable module moves to bakefile as its own PR; after the release, it is deleted here and the bakefile pin bumped.
 - Pinned to bakefile 0.0.105 or later, the first release with every class above.
 - Plain commands in the bakebooks first. A Compose, JVM (Gradle) or Terraform Space goes to the bakefile backlog only after the same pattern has repeated here, so this project does not turn into a second one.
