@@ -58,11 +58,17 @@ class Polaris:
         return True
 
     def setup(
-        self, config: PlatformConfig, internal_s3_endpoint: str, region: str
+        self,
+        config: PlatformConfig,
+        internal_s3_endpoint: str,
+        region: str,
+        role_arn: str | None = None,
     ) -> list[str]:
         catalog = config.domain
         changes: list[str] = []
-        changes += self._ensure_catalog(config, catalog, internal_s3_endpoint, region)
+        changes += self._ensure_catalog(
+            config, catalog, internal_s3_endpoint, region, role_arn
+        )
         for namespace in config.namespaces:
             changes += self._ensure_namespace(
                 catalog, namespace, f"s3://{config.bucket(namespace)}/"
@@ -83,7 +89,12 @@ class Polaris:
         return changes
 
     def _ensure_catalog(
-        self, config: PlatformConfig, catalog: str, endpoint: str, region: str
+        self,
+        config: PlatformConfig,
+        catalog: str,
+        endpoint: str,
+        region: str,
+        role_arn: str | None,
     ) -> list[str]:
         locations = sorted(f"s3://{config.bucket(ns)}" for ns in config.namespaces)
         storage = {
@@ -93,6 +104,7 @@ class Polaris:
             "stsEndpoint": endpoint,
             "pathStyleAccess": True,
             "region": region,
+            **({"roleArn": role_arn} if role_arn else {}),
         }
         properties = {
             "default-base-location": f"s3://{config.bucket('raw')}",

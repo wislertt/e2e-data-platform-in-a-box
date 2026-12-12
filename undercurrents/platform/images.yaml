@@ -8,6 +8,7 @@ images:
     node: node:24.24.0-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
     rustfs: rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     rustfs-cli: rustfs/rc:v0.1.38@sha256:3c080aff53f0d3b06554fd08711d05c80be40bd7e56001874d7df5e18d5ec88a
+    seaweedfs: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
     spark: apache/spark:4.1.4-java21-python3@sha256:847f91f8bb2f28d632064dfe632d423020f8fd60b27c7704c0e5bf5b0c6432c7
     trino: trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1
 jars:
@@ -20,6 +21,7 @@ upstreams:
     node: nodejs/docker-node
     rustfs: rustfs/rustfs
     rustfs-cli: rustfs/cli
+    seaweedfs: seaweedfs/seaweedfs
     spark: apache/spark-docker
     trino: trinodb/trino
     org.apache.iceberg:iceberg-spark-runtime-4.1_2.13: apache/iceberg

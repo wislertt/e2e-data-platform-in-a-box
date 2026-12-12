@@ -42,9 +42,7 @@ def core() -> Iterator[CoreRun]:
     try:
         first = bake("up")
         second = bake("up")
-        platform = Platform(
-            ENV, object_store=os.environ.get("OBJECT_STORE", "rustfs"), project=PROJECT
-        )
+        platform = Platform(ENV, project=PROJECT)
         yield CoreRun(platform, first, second)
     finally:
         bake("down", "--volumes")

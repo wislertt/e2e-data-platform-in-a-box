@@ -43,13 +43,15 @@ class Platform:
     def __init__(
         self,
         env: str,
-        object_store: str = "rustfs",
+        object_store: str | None = None,
         project: str | None = None,
         images_env: Path = IMAGES_ENV,
     ) -> None:
         self.images_env = images_env
         self.config: PlatformConfig = load_config(env)
-        self.store = get_store(object_store)
+        self.store = get_store(
+            object_store or os.environ.get("OBJECT_STORE") or "rustfs"
+        )
         self.project = project or os.environ.get("COMPOSE_PROJECT_NAME") or f"e2e-{env}"
         self.credentials = LocalCredentials()
 
@@ -109,6 +111,7 @@ class Platform:
             self.config,
             internal_s3_endpoint=f"http://{S3_SERVICE}:{S3_PORT}",
             region=REGION,
+            role_arn=self.store.sts_role_arn,
         )
 
     def state_volumes(self) -> tuple[str, ...]:

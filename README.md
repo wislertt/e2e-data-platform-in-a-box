@@ -58,11 +58,24 @@ uv run pytest tests/e2e   # the stages through `bake e2e` on a throwaway core
 
 Until the image mirror has run, set `IMAGE_REGISTRY=` (empty) to pull each pinned image from its upstream registry. `OBJECT_STORE` picks the object store and defaults to `rustfs`.
 
+### Object store options
+
+`OBJECT_STORE` picks the object store: `rustfs` (the primary, default) or `seaweedfs` (the tested backup). Only RustFS runs the daily chain and the deploys. `.github/workflows/compat.yml` runs `bake conformance` and `uv run pytest tests/e2e` on SeaweedFS every Monday and on PRs that touch `undercurrents/platform/`; it keeps no artifact and produces no fixture.
+
+SeaweedFS 4.57 passes every conformance item, so the suite holds no expected failure for it. A gap found later becomes an expected failure (`xfail` with `strict=True` and a reason) in `tests/conformance/` and a line in the list below, never a skipped test.
+
+What a switch to SeaweedFS changes:
+
+- STS works with its advanced IAM config (`undercurrents/platform/stores/seaweedfs/iam.json`), not with static keys. It needs a named role: SeaweedFS scopes an `AssumeRole` call with no role ARN to a role named after the caller, which does not exist, so every request with that session is refused. RustFS takes no role ARN. The adapter names the role `polaris-vending` in `iam.json`, and Polaris's catalog storage config carries its `roleArn`.
+- The role lives in `iam.json`, so changing it means a store restart. Store users and their policies go in at runtime through the IAM step.
+- One `weed server` process runs the master, volume, filer and S3 gateway, which fits local runs and CI but is not a production layout.
+
 ### Migration debt
 
 Product-specific features the platform uses, each behind its component's adapter or setup step:
 
 - RustFS: store users and policies go through its admin API with the `rc` CLI (`undercurrents/platform/stores/rustfs/`).
+- SeaweedFS: store users go in with `weed shell`'s `s3.iam.import` and policies with `s3.policy`, run in the store container; STS needs the `polaris-vending` role from the advanced IAM config `iam.json` (`undercurrents/platform/stores/seaweedfs/`).
 - Polaris: namespaces in their own buckets need the catalog property `polaris.config.namespace-custom-location.enabled`; principals get fixed local credentials through `POST /principals/{name}/reset` (`undercurrents/platform/core/polaris.py`).
 
 ## License

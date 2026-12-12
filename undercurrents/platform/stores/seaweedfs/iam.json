@@ -1,0 +1,29 @@
+{
+    "sts": {
+        "tokenDuration": "1h",
+        "maxSessionLength": "12h",
+        "issuer": "seaweedfs-sts",
+        "signingKey": "ZTJlLWxvY2FsLXNlYXdlZWRmcy1zdHMtc2lnbmluZy1rZXk="
+    },
+    "policy": {
+        "defaultEffect": "Deny"
+    },
+    "roles": [
+        {
+            "roleName": "polaris-vending",
+            "roleArn": "arn:aws:iam::000000000000:role/polaris-vending",
+            "description": "Assumed by Polaris for vended credentials; its session policy narrows the store user's policy to one table",
+            "trustPolicy": {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": { "AWS": "arn:aws:iam::000000000000:user/sa-polaris" },
+                        "Action": ["sts:AssumeRole"]
+                    }
+                ]
+            },
+            "attachedPolicies": ["sa-polaris"]
+        }
+    ]
+}

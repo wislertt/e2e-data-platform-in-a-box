@@ -381,8 +381,8 @@ Any component can die (MinIO's community edition did), so each is swappable from
 - Components meet through standard protocols, never product-specific features: S3, Iceberg REST, the Kafka protocol, JDBC, OTLP. A product-specific feature is allowed only behind that component's adapter, and the README lists it as migration debt.
 - One setting picks the option, for example `OBJECT_STORE=rustfs|seaweedfs`: its Compose service, config fragment and adapter steps.
 - One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read. `bake conformance` runs it (`tests/conformance/`) on a throwaway core.
-- One primary option runs the daily chain and is the only one that produces fixtures. Backups run in a weekly compat job and on PRs that touch `undercurrents/platform/`.
-- Backups: the object store in P0 (SeaweedFS; if its STS fails conformance, it stays with static keys and the README says so). Each other component's backup is decided at its phase start: catalog in P1 (Lakekeeper a likely candidate), schema registry in P2. The rest keep the protocol seam with no second option until there is a reason.
+- One primary option runs the daily chain and is the only one that produces fixtures. Backups run in a weekly compat job (`.github/workflows/compat.yml`) and on PRs that touch `undercurrents/platform/`.
+- Backups: the object store in P0 (SeaweedFS, whose STS passes conformance with a named role from its advanced IAM config; the README lists what a switch changes). Each other component's backup is decided at its phase start: catalog in P1 (Lakekeeper a likely candidate), schema registry in P2. The rest keep the protocol seam with no second option until there is a reason.
 
 ## Environments and CI
 

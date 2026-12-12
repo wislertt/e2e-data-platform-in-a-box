@@ -17,6 +17,7 @@ class RustFS:
     root_user = "rustfsadmin"
     root_secret = "rustfsadmin"  # local-only root key of a throwaway store
     data_volume = "store-data"
+    sts_role_arn: str | None = None
 
     def apply_iam(self, compose: Compose, users: list[StoreUser]) -> list[str]:
         changes: list[str] = []
