@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import pytest
@@ -9,16 +10,27 @@ LOADED_AT = datetime(2026, 12, 12, 6, 0, 0, 123456, tzinfo=UTC)
 
 
 class FakeTable:
-    """Stands in for Spark and Trino on one table: what one writes, the other reads."""
+    """Stands in for Spark and Trino on one insert-only table: what one writes, the other reads."""
 
     def __init__(self, rows: list[HelloRow] | None = None) -> None:
         self.rows = list(rows or [])
 
     def write(self, row: HelloRow) -> None:
-        self.rows.append(row)
+        if not self.read(row.business_date):
+            self.rows.append(row)
 
     def read(self, business_date: date) -> list[HelloRow]:
         return [r for r in self.rows if r.business_date == business_date]
+
+
+class MicrosecondLosingTable(FakeTable):
+    """A table whose reads drop the microseconds of `_loaded_at`."""
+
+    def read(self, business_date: date) -> list[HelloRow]:
+        return [
+            replace(r, loaded_at=r.loaded_at.replace(microsecond=0))
+            for r in super().read(business_date)
+        ]
 
 
 def test_the_row_for_the_business_day_carries_its_metadata_columns() -> None:
@@ -34,11 +46,21 @@ def test_the_row_for_the_business_day_carries_its_metadata_columns() -> None:
     )
 
 
+def test_a_rerun_of_a_loaded_business_day_keeps_the_existing_row() -> None:
+    earlier = HelloRow("hello", DAY, LOADED_AT.replace(hour=5), "stage-2-stub")
+    table = FakeTable([earlier])
+
+    row = load_hello(DAY, LOADED_AT, table, table)
+
+    assert row == earlier
+    assert table.rows == [earlier]
+
+
 def test_the_stage_fails_when_trino_reads_a_different_row() -> None:
-    other = HelloRow("hello", DAY, LOADED_AT.replace(microsecond=0), "stage-2-stub")
+    table = MicrosecondLosingTable()
 
     with pytest.raises(StageError, match="Trino read"):
-        load_hello(DAY, LOADED_AT, FakeTable(), FakeTable([other]))
+        load_hello(DAY, LOADED_AT, table, table)
 
 
 def test_the_stage_fails_when_trino_reads_two_rows_for_the_day() -> None:

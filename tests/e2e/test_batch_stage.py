@@ -58,9 +58,11 @@ def test_each_business_day_leaves_one_row_and_only_the_core_running(
 
     bake("e2e", "--stage", "batch", "--business-day", "2026-12-10")
     bake("e2e", "--stage", "batch", "--business-day", "2026-12-11")
+    first_load = hello_rows(platform)
     bake("e2e", "--stage", "batch", "--business-day", "2026-12-11")
 
     rows = hello_rows(platform)
+    assert rows == first_load, "a rerun of a loaded business day changed its row"
     assert [r["_business_date"] for r in rows] == [
         date(2026, 12, 10),
         date(2026, 12, 11),

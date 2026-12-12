@@ -1,6 +1,6 @@
 # Architecture
 
-How the platform is built: each part, its role and the alternatives rejected for it. This is the agreed design. Parts not built yet are marked with the phase that builds them; the roadmap notes, linked from the README, hold the phases. The [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and [GLOSSARY.md](../../GLOSSARY.md) holds the domain terms.
+How the platform is built: each part, its role and the alternatives rejected for it. This is the agreed design. Parts not built yet are marked with the phase that builds them; the [roadmap](roadmap.md) holds the phases. The [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and [GLOSSARY.md](../../GLOSSARY.md) holds the domain terms.
 
 ## Constraints
 
@@ -183,6 +183,15 @@ SSOT test: prefix in {`stg`, `fact`, `dim`}. Everything else is derived and rebu
 4. Every `stg`, `fact` and `dim` table has a dbt model contract, an owner, a description and column descriptions. A CI check fails on any table outside the six namespaces or any SSOT table missing these.
 5. Metadata columns on every table: `_business_date`, `_loaded_at` (UTC), `_source`.
 
+### Date and time
+
+1. A column ending in `_at` is a timestamp in UTC; a column ending in `_date` is a calendar day.
+2. `<stem>_tz` holds the zone for `<stem>_at`. An entity's own zone is `tz` on its table.
+3. Zones are strings with IANA names (`Asia/Bangkok`), never offsets. Times use native types, never strings or epoch numbers. A source that sends only an offset keeps it as `<stem>_utc_offset_min`.
+4. A leading `_` marks platform metadata (`_loaded_at`, `_business_date`, `_source`).
+5. A business day is a UTC calendar day. A local cut-off, if one is ever needed, takes its zone from config.
+6. `_loaded_at` is the one allowed wall clock read: the run's entry point reads it once and passes it in. Determinism tests leave it out.
+
 ### Policy per prefix
 
 | Prefix               | Writers (principal)                                          | Readers                                 | Retention and maintenance                                             |
@@ -263,7 +272,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
     - Eval with and without OpenMetadata context (descriptions, glossary, PII tags; PII columns never shown to the model).
     - Scores published on the site.
 - MCP: a Python MCP server over metrics, lineage and freshness, plus OpenMetadata's built-in MCP server.
-- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is an open question in the roadmap notes.
+- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is an open question in the [roadmap](roadmap.md).
 - Real-time scoring: the Go service calls a Python scoring service at payment time, which reads online features from Redis. The site shows scoring latency. Cut line if P4 runs long: offline only.
 - The site compares Flink rules and the ML model against true fraud labels.
 
@@ -326,7 +335,7 @@ A stage needs only its inputs, not the stage before it. Input comes from one of 
 | Fixture    | a small boundary snapshot per stage, generated from the seed (a few business days, small volume) | PR checks, fast stage tests                              |
 
 - Each stage boundary is a contract: a defined set of Iceberg tables and schemas, the same ones the data contracts describe.
-- `bake fixtures refresh` reruns the chain on the seed and saves fresh boundary snapshots. Full e2e always runs the real chain, so a stale fixture cannot hide a break for long. Fixtures are committed while small, else attached to a `fixtures` release.
+- `bake fixtures refresh` reruns the chain on the seed and saves fresh boundary snapshots. Full e2e always runs the real chain, so a stale fixture cannot hide a break for long. Fixtures are assets of a `fixtures` release, listed in a committed manifest (name, sha256) and cached in a gitignored folder; no data file is committed.
 - Fixtures prove the logic; volume-dependent results (performance, drift, model quality) come from the chain on real state.
 
 ### Determinism
@@ -356,8 +365,8 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 ## Images
 
 - One versions file, `undercurrents/platform/images.yaml`, lists every image as `name:tag@digest` plus the Iceberg jar versions. Compose reads image names from a `bake`-generated env file, so local runs and CI pull the same digests.
-- `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=ghcr.io/wislertt/e2e-data-platform-in-a-box/<key>:<tag>@<digest>` line per image (`<KEY>` is the `images.yaml` key in upper snake case). Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` points the file at another registry, such as a local one; `IMAGE_REGISTRY=upstream` names each image by its pinned upstream ref, for a machine before the mirror has run.
-- A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
+- `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=<IMAGE_REGISTRY>/<repository>:<tag>@<digest>` line per image, where `<repository>` is the upstream path as `images.yaml` writes it (`ghcr.io/wislertt/e2e-data-platform-in-a-box/apache/polaris:1.9.1@sha256:...`) and `<KEY>` is the `images.yaml` key in upper snake case. Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` defaults to the GHCR mirror and can point at another registry, such as a local one; an empty `IMAGE_REGISTRY=` names each image by its pinned upstream ref, for a machine before the mirror has run.
+- A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
 - Renovate bumps digests in batched weekly PRs (a custom regex manager for `images.yaml`) and the runner label (its `github-runners` datasource).

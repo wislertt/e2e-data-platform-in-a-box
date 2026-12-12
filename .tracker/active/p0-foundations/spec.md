@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Source of every decision: the [architecture reference](../../../docs/reference/architecture.md), sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets" and "State between runs", and the [roadmap notes](../../backlog/roadmap/notes.md), sections "Phases" (P0) and "Facts to check at phase start". The [ADRs](../../../docs/adr/) hold the reasons.
+Source of every decision: the [architecture reference](../../../docs/reference/architecture.md), sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets" and "State between runs", and the [roadmap](../../../docs/reference/roadmap.md), sections "Phases" (P0) and "Facts to check at phase start". The [ADRs](../../../docs/adr/) hold the reasons.
 
 ## Problem Statement
 

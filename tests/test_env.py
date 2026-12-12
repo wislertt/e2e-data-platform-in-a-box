@@ -52,7 +52,7 @@ def test_images_env_points_at_the_registry_in_image_registry(
     load_bakefile().bakebook.images_env(output=output)
 
     assert (
-        "IMAGE_TRINO=localhost:5000/mirror/trino:484@sha256:"
+        "IMAGE_TRINO=localhost:5000/mirror/trinodb/trino:484@sha256:"
         "0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1\n"
     ) in output.read_text()
 
@@ -70,7 +70,7 @@ def test_images_env_defaults_to_the_public_ghcr_mirror(tmp_path: Path) -> None:
 def test_down_on_a_fresh_checkout_writes_the_images_env_it_reads(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("IMAGE_REGISTRY", "upstream")
+    monkeypatch.setenv("IMAGE_REGISTRY", "")
     monkeypatch.setenv("COMPOSE_PROJECT_NAME", "e2e-test-fresh-checkout")
     bakefile = load_bakefile()
     images_env = tmp_path / ".env.images"

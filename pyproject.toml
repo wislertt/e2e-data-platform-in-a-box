@@ -1,6 +1,7 @@
 [project]
 name = "e2e-data-platform-in-a-box"
 version = "0.0.0" # use git tag
+license = "Apache-2.0"
 description = "A full batch and streaming data platform for payments that runs in local Docker and free GitHub Actions."
 readme = "README.md"
 classifiers = ["Private :: Do Not Upload"]

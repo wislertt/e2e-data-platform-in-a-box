@@ -26,7 +26,7 @@ _Avoid_: dataset (when the published product is meant)
 ## Business
 
 **Business day**:
-The calendar day a run loads. It is the real date, given to the run as input, and a missed day is caught up one day at a time.
+The UTC calendar day a run loads. It is the real date, given to the run as input, and a missed day is caught up one day at a time.
 _Avoid_: run date, today
 
 **Payment**:

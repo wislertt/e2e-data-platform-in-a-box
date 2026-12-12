@@ -30,10 +30,11 @@ class StageError(RuntimeError):
 def load_hello(
     business_date: date, loaded_at: datetime, writer: Writer, reader: Reader
 ) -> HelloRow:
-    """Write the business day's row, then fail unless the reader sees exactly that row for the day."""
+    """Write the business day's row, then fail unless the reader sees one row for the day: the new row, or on a rerun the row loaded before."""
+    loaded = reader.read(business_date)
     row = HelloRow("hello", business_date, loaded_at, SOURCE)
     writer.write(row)
     read = reader.read(business_date)
-    if read != [row]:
+    if len(read) != 1 or read != (loaded or [row]):
         raise StageError(f"Trino read {read} for {business_date}, Spark wrote {row}")
-    return row
+    return read[0]

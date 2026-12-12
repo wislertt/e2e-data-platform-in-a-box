@@ -124,7 +124,7 @@ class RootBakebook(
 
     @command()
     def images_env(self, output: Path = IMAGES_ENV_FILE) -> None:
-        """Write the Compose env file that names every pinned image in the mirror registry."""
+        """Write the Compose env file that names every pinned image in IMAGE_REGISTRY; empty names the upstream refs."""
         output.write_text(render_env(load_images(), self.image_registry))
 
     @command()

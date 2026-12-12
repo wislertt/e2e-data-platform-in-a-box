@@ -1,4 +1,4 @@
-"""Stage 2 stub job: replace the business day's row in pay.raw.hello. Runs inside the Spark image (Python 3.10)."""
+"""Stage 2 stub job: insert the business day's row into pay.raw.hello, once. Runs inside the Spark image (Python 3.10)."""
 
 import argparse
 import os
@@ -62,10 +62,10 @@ def main() -> None:
         args.source,
     )
     spark.createDataFrame([row], SCHEMA).createOrReplaceTempView("day")
-    # one commit that replaces the day's row, so a rerun of the day leaves one row
+    # raw is never rewritten, so a rerun of a loaded day keeps its first row and _loaded_at
     spark.sql(
         "MERGE INTO pay.raw.hello t USING day s ON t._business_date = s._business_date"
-        " WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *"
+        " WHEN NOT MATCHED THEN INSERT *"
     )
     spark.stop()
 

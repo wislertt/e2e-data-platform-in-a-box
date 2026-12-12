@@ -3,11 +3,12 @@
 import json
 from datetime import date, datetime
 
-from undercurrents.platform.core.compose import Compose
+from undercurrents.platform.core.compose import Compose, ComposeError
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.stages.batch.hello import HelloRow, load_hello
 
 PROFILE = ("--profile", "batch")
+MISSING_TABLE = "Table 'pay.raw.hello' does not exist"
 
 
 class SparkWriter:
@@ -37,11 +38,29 @@ class TrinoReader:
         self.compose = compose
 
     def read(self, business_date: date) -> list[HelloRow]:
-        sql = (
-            "SELECT greeting, CAST(_business_date AS varchar) AS business_date,"
-            " to_iso8601(_loaded_at) AS loaded_at, _source"
-            f" FROM pay.raw.hello WHERE _business_date = DATE '{business_date.isoformat()}'"
-        )
+        """The day's rows; none before the first load has created the table."""
+        try:
+            rows = self._query(
+                "SELECT greeting, CAST(_business_date AS varchar) AS business_date,"
+                " to_iso8601(_loaded_at) AS loaded_at, _source"
+                f" FROM pay.raw.hello WHERE _business_date = DATE '{business_date.isoformat()}'"
+            )
+        except ComposeError as error:
+            # information_schema would need a view-listing grant sa-trino does not have
+            if MISSING_TABLE in str(error):
+                return []
+            raise
+        return [
+            HelloRow(
+                r["greeting"],
+                date.fromisoformat(r["business_date"]),
+                datetime.fromisoformat(r["loaded_at"]),
+                r["_source"],
+            )
+            for r in rows
+        ]
+
+    def _query(self, sql: str) -> list[dict[str, str]]:
         out = self.compose.run(
             "exec",
             "-T",
@@ -53,16 +72,7 @@ class TrinoReader:
             sql,
             capture=True,
         ).stdout
-        rows = [json.loads(line) for line in out.splitlines() if line.strip()]
-        return [
-            HelloRow(
-                r["greeting"],
-                date.fromisoformat(r["business_date"]),
-                datetime.fromisoformat(r["loaded_at"]),
-                r["_source"],
-            )
-            for r in rows
-        ]
+        return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
 def run(platform: Platform, business_date: date, loaded_at: datetime) -> HelloRow:

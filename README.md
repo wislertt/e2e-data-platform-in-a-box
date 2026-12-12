@@ -2,7 +2,7 @@
 
 An end-to-end batch and streaming data platform for payments, with fraud detection (real-time and batch) as the thread through every part. One command brings it up in local Docker. CI runs it end to end, deploys a static site, then tears it down, for $0: GitHub's free Actions, Pages, GHCR and Releases are the only cloud, and nothing runs 24/7.
 
-Work in progress: the repo holds its tooling and docs so far. The [roadmap](.tracker/backlog/roadmap/notes.md) lists the phases, what each builds and the cut line that ends it.
+Work in progress: the repo holds its tooling and docs so far. The [roadmap](docs/reference/roadmap.md) lists the phases, what each builds and the cut line that ends it.
 
 ## How it fits together
 
@@ -54,7 +54,7 @@ bake conformance          # the object store conformance suite on a throwaway co
 uv run pytest tests/e2e   # the stages through `bake e2e` on a throwaway core
 ```
 
-Until the image mirror has run, set `IMAGE_REGISTRY=upstream` to pull each pinned image from its upstream registry. `OBJECT_STORE` picks the object store and defaults to `rustfs`.
+Until the image mirror has run, set `IMAGE_REGISTRY=` (empty) to pull each pinned image from its upstream registry. `OBJECT_STORE` picks the object store and defaults to `rustfs`.
 
 ### Migration debt
 
@@ -62,3 +62,7 @@ Product-specific features the platform uses, each behind its component's adapter
 
 - RustFS: store users and policies go through its admin API with the `rc` CLI (`undercurrents/platform/stores/rustfs/`).
 - Polaris: namespaces in their own buckets need the catalog property `polaris.config.namespace-custom-location.enabled`; principals get fixed local credentials through `POST /principals/{name}/reset` (`undercurrents/platform/core/polaris.py`).
+
+## License
+
+[Apache-2.0](LICENSE).

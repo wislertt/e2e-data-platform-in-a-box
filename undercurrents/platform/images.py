@@ -12,8 +12,6 @@ COMPOSE_GLOBS = ("compose*.y*ml", "docker-compose*.y*ml")
 IMAGE_VARIABLE = re.compile(r"\$\{(IMAGE_[A-Z0-9_]+)(:?\?[^}]*)?\}")
 # GHCR answers DENIED for a package that was never pushed
 MISSING_MARKERS = ("MANIFEST_UNKNOWN", "NAME_UNKNOWN", "NOT_FOUND", "DENIED")
-# IMAGE_REGISTRY value that pulls each pinned ref from its upstream registry, for a machine before the mirror runs
-UPSTREAM = "upstream"
 
 
 @dataclass(frozen=True)
@@ -32,9 +30,8 @@ class Image:
         return f"{self.repository}:{self.tag}@{self.digest}"
 
     def mirror_ref(self, registry: str) -> str:
-        if registry == UPSTREAM:
-            return self.source_ref
-        return f"{registry}/{self.key}:{self.tag}@{self.digest}"
+        """The pinned ref under `registry`; an empty registry gives the upstream ref itself."""
+        return f"{registry}/{self.source_ref}" if registry else self.source_ref
 
 
 def parse_ref(key: str, ref: str) -> Image:
@@ -95,13 +92,17 @@ class MirrorReport:
 def mirror(
     images: list[Image], registry: str, client: Registries, *, dry_run: bool = False
 ) -> MirrorReport:
+    if not registry:
+        raise ValueError(
+            "set IMAGE_REGISTRY to the mirror registry; empty means upstream"
+        )
     report = MirrorReport()
     for image in images:
         if client.has(image.mirror_ref(registry)):
             report.present.append(image.key)
             continue
         if not dry_run:
-            client.copy(image.source_ref, f"{registry}/{image.key}:{image.tag}")
+            client.copy(image.source_ref, f"{registry}/{image.repository}:{image.tag}")
         report.copied.append(image.key)
     return report
 

@@ -1,8 +1,6 @@
 # Roadmap
 
-Status: needs-triage
-
-The phases, their cut lines, the stretch list, the facts to check before each phase, and the questions still open. How the platform is built is in [the architecture reference](../../../docs/reference/architecture.md); the reasons are in [the ADRs](../../../docs/adr/). Each phase becomes a spec in `.tracker/active/` when it starts.
+The phases, their cut lines, the stretch list, the facts to check before each phase, and the questions still open. How the platform is built is in [the architecture reference](architecture.md); the reasons are in [the ADRs](../adr/). Each phase becomes a spec in `.tracker/active/` when it starts.
 
 ## Phases
 
@@ -10,7 +8,7 @@ Each phase ends green in CI and deployed, so the repo is a working portfolio pie
 
 ### P0 Foundations
 
-Spec: [p0-foundations](../../active/p0-foundations/spec.md).
+Spec: `.tracker/active/p0-foundations/`.
 
 Repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraform `core` with state in the object store, `d`, `n` and `p`, labels and locks, Pages, state store, image mirror. No Airflow yet: `bake` runs the stub jobs.
 
@@ -78,6 +76,8 @@ The repo is public from day one (free Actions and Pages). The early history will
 - Checked on 2026-12-11 for P0: arm64 images exist for every service; MinIO's community image is gone (RustFS instead); Debezium moved to `quay.io`; Docker Hub allows 100 anonymous pulls per 6 hours; an arm64 runner has 46 GB free before cleanup, x64 22 GB (53 GB after); the S3 backend works against S3-compatible stores on a best-effort basis; providers for Kafka, PostgreSQL and Grafana are maintained (Grafana 5.0 is a fresh major); Polaris has no usable Terraform provider; Iceberg 1.12.0 supports Flink 2.1 to 2.3 and Spark up to 4.1, not 4.3.
 - Still open for P0: GHCR packages pushed by the mirror are public; RustFS and SeaweedFS handle `If-None-Match` for Terraform locking; SeaweedFS STS with its advanced IAM config (one Polaris blog post says it has none); RustFS's admin API for users and policies; Spark 4.1 with Polaris.
 - Before P1: Polaris with Spark and Trino under load (the spike proves only the basics).
+- Before P1, time zones: ECB rates are dated in Frankfurt time and published about 16:00 CET, so define which rate a payment uses and when the daily run starts. Late data lands by its UTC `created_at`. The scaler's time jitter stays within the UTC day. Time-of-day fraud features use local time, so merchants and customers need `tz`. Test SCD2 at the day boundary. Build `dim.date` on UTC days.
+- Before P1, fixtures: each fixture is an asset of a `fixtures` release, listed in a committed manifest (name, sha256) and cached in a gitignored folder. No data file goes into git: `check-added-large-files` and a block on `*.parquet` and `*.duckdb` enforce it. Each stage still runs alone on its fixture.
 - Before P2: Flink 2.3 with Polaris and vended credentials (the Polaris guide pairs Flink 2.3 with the 2.1 runtime and static keys); Debezium 3.7 with Kafka 4.4.
 - Before P2: Coinbase and Kraken market data terms; Coinbase feed reachable from a GitHub runner; Debezium `no_data` snapshot mode after a restored dump.
 - Before P3: GX Core with Spark; Spark branch writes and fast-forward; Trino reads of Iceberg branches.

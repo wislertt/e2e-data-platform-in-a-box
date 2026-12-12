@@ -29,21 +29,23 @@ def write_versions(tmp_path: Path) -> Path:
     return path
 
 
-def test_env_file_names_each_image_by_its_mirror_ref(tmp_path: Path) -> None:
+def test_env_file_names_each_image_by_its_upstream_path_in_the_registry(
+    tmp_path: Path,
+) -> None:
     images = load_images(write_versions(tmp_path))
 
     env = render_env(images, registry="ghcr.io/owner/repo")
 
     assert env == (
         f"IMAGE_POSTGRES=ghcr.io/owner/repo/postgres:18.7@{DIGEST_A}\n"
-        f"IMAGE_POLARIS_ADMIN_TOOL=ghcr.io/owner/repo/polaris-admin-tool:1.9.1@{DIGEST_B}\n"
+        f"IMAGE_POLARIS_ADMIN_TOOL=ghcr.io/owner/repo/apache/polaris-admin-tool:1.9.1@{DIGEST_B}\n"
     )
 
 
-def test_upstream_registry_names_each_image_by_its_pinned_ref(tmp_path: Path) -> None:
+def test_empty_registry_names_each_image_by_its_pinned_ref(tmp_path: Path) -> None:
     images = load_images(write_versions(tmp_path))
 
-    env = render_env(images, registry="upstream")
+    env = render_env(images, registry="")
 
     assert env == (
         f"IMAGE_POSTGRES=postgres:18.7@{DIGEST_A}\n"
@@ -76,7 +78,7 @@ def test_mirror_copies_only_images_missing_from_the_registry(tmp_path: Path) -> 
     assert registries.copies == [
         (
             f"apache/polaris-admin-tool:1.9.1@{DIGEST_B}",
-            "ghcr.io/owner/repo/polaris-admin-tool:1.9.1",
+            "ghcr.io/owner/repo/apache/polaris-admin-tool:1.9.1",
         )
     ]
     assert report.copied == ["polaris-admin-tool"]
@@ -93,6 +95,16 @@ def test_mirror_dry_run_reports_missing_images_without_copying(tmp_path: Path) -
 
     assert registries.copies == []
     assert report.copied == ["postgres", "polaris-admin-tool"]
+
+
+def test_mirror_refuses_an_empty_registry(tmp_path: Path) -> None:
+    images = load_images(write_versions(tmp_path))
+    registries = FakeRegistries(present=set())
+
+    with pytest.raises(ValueError, match="IMAGE_REGISTRY"):
+        mirror(images, registry="", client=registries)
+
+    assert registries.copies == []
 
 
 def fake_crane(tmp_path: Path, stderr: str, exit_code: int) -> Path:
