@@ -48,6 +48,11 @@ def load_images(path: Path = VERSIONS_FILE) -> list[Image]:
     return [parse_ref(key, ref) for key, ref in versions["images"].items()]
 
 
+def load_jars(path: Path = VERSIONS_FILE) -> dict[str, str]:
+    """Each pinned jar as `group:artifact` to version."""
+    return dict(yaml.safe_load(path.read_text())["jars"])
+
+
 def render_env(images: list[Image], registry: str) -> str:
     return "".join(
         f"{image.env_name}={image.mirror_ref(registry)}\n" for image in images

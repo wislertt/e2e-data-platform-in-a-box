@@ -4,10 +4,10 @@
 
 Blocked by: 05
 
-Status: ready-for-agent
+Status: resolved
 
-- [ ] The business day is an input; nothing reads the wall clock.
-- [ ] Each row carries `_business_date`, `_loaded_at` (UTC) and `_source`.
-- [ ] Re-running the same business day leaves exactly one row for that day.
-- [ ] The stage fails if Trino's read disagrees with what Spark wrote.
-- [ ] The stage stops its services when done; the core stays up locally.
+- [x] The business day is an input; nothing reads the wall clock.
+- [x] Each row carries `_business_date`, `_loaded_at` (UTC) and `_source`.
+- [x] Re-running the same business day leaves exactly one row for that day.
+- [x] The stage fails if Trino's read disagrees with what Spark wrote.
+- [x] The stage stops its services when done; the core stays up locally.

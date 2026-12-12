@@ -47,7 +47,10 @@ bake test
 ```bash
 bake up                   # the platform core: object store, Polaris and its Postgres, set up
 bake down [--volumes]     # stop it; --volumes also deletes its state
+bake e2e --business-day 2026-12-11 [--stage batch]
+                          # run the stages for one business day on the core, each stage's services stopped after
 bake conformance          # the object store conformance suite on a throwaway core
+uv run pytest tests/e2e   # the stages through `bake e2e` on a throwaway core
 ```
 
 Until the image mirror has run, set `IMAGE_REGISTRY=upstream` to pull each pinned image from its upstream registry. `OBJECT_STORE` picks the object store and defaults to `rustfs`.

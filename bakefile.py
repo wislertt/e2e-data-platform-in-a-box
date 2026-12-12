@@ -1,6 +1,9 @@
+from datetime import UTC, date, datetime
+from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Unpack
+from typing import Annotated, ClassVar, Unpack
 
+import typer
 from bake import Skip, Step, SteppedOptions, Steps, command, stepped_command
 from bakelib import (
     BaseEnv,
@@ -26,9 +29,22 @@ from undercurrents.platform.images import (
     mirror,
     render_env,
 )
+from undercurrents.platform.stages.batch import stage as batch_stage
 from undercurrents.platform.stores.protocol import ObjectStoreName
 
 IMAGES_ENV_FILE = VERSIONS_FILE.parent / ".env.images"
+
+
+class Stage(StrEnum):
+    batch = "batch"
+
+
+BusinessDayOption = Annotated[
+    str, typer.Option(help="Business day to run, as YYYY-MM-DD")
+]
+StageOption = Annotated[
+    Stage | None, typer.Option(help="Run only this stage (default: every stage)")
+]
 
 
 class PlatformEnv(BaseEnv):
@@ -81,7 +97,6 @@ class RootBakebook(
 
         return Steps(
             {
-                "images-env": Step(lambda: self.images_env()),
                 "store-and-postgres": Step(platform.start_store_and_postgres),
                 "state-bucket": Step(
                     lambda: changed("state bucket", platform.ensure_state_bucket())
@@ -99,6 +114,27 @@ class RootBakebook(
             }
         )
 
+    @stepped_command(fail_fast=True)
+    def e2e(
+        self,
+        business_day: BusinessDayOption,
+        stage: StageOption = None,
+        **_: Unpack[SteppedOptions],
+    ) -> Steps[Step]:
+        """Run the stages for one business day on the platform core, starting and stopping each stage's services."""
+        day = date.fromisoformat(business_day)
+        platform = self.platform()
+
+        def batch() -> None:
+            row = batch_stage.run(platform, day, loaded_at=datetime.now(UTC))
+            print(f"stage batch: raw.hello holds {row}")
+
+        stages = {Stage.batch: batch}
+        selected = [stage] if stage else list(Stage)
+        return self._get_up_steps().add(
+            {f"stage-{s.value}": Step(stages[s]) for s in selected}
+        )
+
     @command()
     def down(self, volumes: bool = False) -> None:
         """Stop the platform core; with --volumes, also delete the store and Postgres volumes."""
@@ -110,7 +146,13 @@ class RootBakebook(
         self._python_run("uv run pytest tests/conformance -v")
 
     def platform(self) -> Platform:
-        return Platform(env=str(self.env), object_store=self.object_store)
+        """The platform core, with its images env file written for the current IMAGE_REGISTRY."""
+        self.images_env(output=IMAGES_ENV_FILE)
+        return Platform(
+            env=str(self.env),
+            object_store=self.object_store,
+            images_env=IMAGES_ENV_FILE,
+        )
 
     def test(self, durations: params.DurationsOption = None) -> None:
         # no package code yet, so coverage has nothing to measure
@@ -118,8 +160,8 @@ class RootBakebook(
             tests_paths="tests/",
             coverage_report=False,
             durations=durations,
-            # needs Docker and minutes; `bake conformance` runs it
-            extra_args="--ignore=tests/conformance",
+            # need Docker and minutes; `bake conformance` and `uv run pytest tests/e2e` run them
+            extra_args="--ignore=tests/conformance --ignore=tests/e2e",
         )
 
     def _get_ci_steps(self) -> dict[str, CiStep]:

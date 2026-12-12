@@ -1,0 +1,37 @@
+# Stage 2 (batch), profile batch: Spark loads the business day, Trino reads it back. Both log in as their Polaris principal and get storage credentials only by vending.
+# Paths are relative to undercurrents/platform, the Compose project directory.
+services:
+    spark:
+        image: ${IMAGE_SPARK:?run bake e2e}
+        profiles: [batch]
+        environment:
+            SPARK_CREDENTIAL: ${CREDENTIAL_SA_SPARK:?run bake e2e}
+        entrypoint:
+            - /opt/spark/bin/spark-submit
+            - --packages
+            - ${ICEBERG_PACKAGES:?run bake e2e}
+            - --conf
+            - spark.jars.ivy=/opt/spark/work-dir/.ivy
+            - --conf
+            - spark.driver.memory=1g
+            - /work/load_hello.py
+        volumes:
+            - ./stages/batch/spark:/work:ro
+            # caches the Iceberg jars between runs; not part of the state
+            - spark-work:/opt/spark/work-dir
+
+    trino:
+        image: ${IMAGE_TRINO:?run bake e2e}
+        profiles: [batch]
+        environment:
+            TRINO_CREDENTIAL: ${CREDENTIAL_SA_TRINO:?run bake e2e}
+        volumes:
+            - ./stages/batch/trino/catalog:/etc/trino/catalog:ro
+        healthcheck:
+            test: ["CMD-SHELL", "/usr/lib/trino/bin/health-check"]
+            interval: 2s
+            timeout: 5s
+            retries: 90
+
+volumes:
+    spark-work:

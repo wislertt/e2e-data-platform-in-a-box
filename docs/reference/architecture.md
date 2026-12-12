@@ -70,7 +70,7 @@ undercurrents/
    env-data/               Python: replicator and masker (p to n, p to d), scale and rate knobs
    observability/          Grafana dashboards, alerts, DLQ monitors
    orchestration/          Python: Airflow 3 DAGs
-   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml and its Python mirror; core/ (Python) brings the core up and sets it up; stores/<name>/ holds each object store's Compose fragment and adapter
+   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml and its Python mirror; core/ (Python) brings the core up and sets it up; stores/<name>/ holds each object store's Compose fragment and adapter; stages/<name>/ holds each stage's Compose profile and its jobs
    security/               secrets.yaml: every secret by name and purpose
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib
 ```

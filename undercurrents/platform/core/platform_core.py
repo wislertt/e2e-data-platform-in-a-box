@@ -3,12 +3,14 @@
 import os
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 
 from undercurrents.platform.core.compose import Compose
 from undercurrents.platform.core.config import PLATFORM_DIR, PlatformConfig, load_config
-from undercurrents.platform.core.polaris import Polaris
+from undercurrents.platform.core.polaris import Polaris, principal_credentials
 from undercurrents.platform.core.s3 import S3
 from undercurrents.platform.core.terraform import CORE_DIR, Terraform
+from undercurrents.platform.images import load_jars
 from undercurrents.platform.stores.protocol import (
     S3_PORT,
     S3_SERVICE,
@@ -17,6 +19,8 @@ from undercurrents.platform.stores.protocol import (
 )
 
 IMAGES_ENV = PLATFORM_DIR / ".env.images"
+STAGE_COMPOSE_FILES = (PLATFORM_DIR / "stages" / "batch" / "compose.yaml",)
+STAGE_PROFILES = ("batch",)
 REGION = "us-east-1"
 
 
@@ -37,7 +41,9 @@ class Platform:
         env: str,
         object_store: str = "rustfs",
         project: str | None = None,
+        images_env: Path = IMAGES_ENV,
     ) -> None:
+        self.images_env = images_env
         self.config: PlatformConfig = load_config(env)
         self.store = get_store(object_store)
         self.project = project or os.environ.get("COMPOSE_PROJECT_NAME") or f"e2e-{env}"
@@ -48,8 +54,13 @@ class Platform:
         c = self.credentials
         return Compose(
             project=self.project,
-            files=[self.store.compose_file, PLATFORM_DIR / "compose.yaml"],
-            env_file=IMAGES_ENV,
+            files=[
+                self.store.compose_file,
+                PLATFORM_DIR / "compose.yaml",
+                *STAGE_COMPOSE_FILES,
+            ],
+            env_file=self.images_env,
+            project_directory=PLATFORM_DIR,
             env={
                 "STORE_ROOT_USER": self.store.root_user,
                 "STORE_ROOT_SECRET": self.store.root_secret,
@@ -58,6 +69,15 @@ class Platform:
                 "POLARIS_ROOT_SECRET": c.polaris_root_secret,
                 "POLARIS_STORE_USER": c.polaris_store_user,
                 "POLARIS_STORE_SECRET": c.polaris_store_secret,
+                "ICEBERG_PACKAGES": ",".join(
+                    f"{name}:{version}" for name, version in load_jars().items()
+                ),
+                **{
+                    _credential_variable(p.name): ":".join(
+                        principal_credentials(p.name)
+                    )
+                    for p in self.config.principals
+                },
             },
         )
 
@@ -93,6 +113,7 @@ class Platform:
             "polaris",
             "--profile",
             "tools",
+            *(arg for profile in STAGE_PROFILES for arg in ("--profile", profile)),
             "down",
             "--remove-orphans",
             *(["--volumes"] if volumes else []),
@@ -155,6 +176,10 @@ class Platform:
         }
         c = self.credentials
         return [StoreUser(c.polaris_store_user, c.polaris_store_secret, policy)]
+
+
+def _credential_variable(principal: str) -> str:
+    return "CREDENTIAL_" + principal.upper().replace("-", "_")
 
 
 def _plugin_cache() -> os.PathLike[str]:

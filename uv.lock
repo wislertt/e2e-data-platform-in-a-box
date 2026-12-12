@@ -350,6 +350,7 @@ dependencies = [
     { name = "boto3" },
     { name = "botocore" },
     { name = "pyyaml" },
+    { name = "typer" },
 ]
 
 [package.dev-dependencies]
@@ -368,6 +369,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.43.0" },
     { name = "botocore", specifier = ">=1.43.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "typer", specifier = ">=0.29.3" },
 ]
 
 [package.metadata.requires-dev]

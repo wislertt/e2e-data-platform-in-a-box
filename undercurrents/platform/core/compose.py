@@ -8,9 +8,15 @@ class Compose:
     """`docker compose` for one project, with a fixed set of files, env file and variables."""
 
     def __init__(
-        self, project: str, files: Sequence[Path], env_file: Path, env: dict[str, str]
+        self,
+        project: str,
+        files: Sequence[Path],
+        env_file: Path,
+        env: dict[str, str],
+        project_directory: Path | None = None,
     ) -> None:
         self.project = project
+        self.project_directory = project_directory
         self.files = list(files)
         self.env_file = env_file
         self.env = env
@@ -30,6 +36,8 @@ class Compose:
             "--env-file",
             str(self.env_file),
         ]
+        if self.project_directory is not None:
+            cmd += ["--project-directory", str(self.project_directory)]
         for file in self.files:
             cmd += ["-f", str(file)]
         result = subprocess.run(

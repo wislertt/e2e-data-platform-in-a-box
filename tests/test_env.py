@@ -65,3 +65,17 @@ def test_images_env_defaults_to_the_public_ghcr_mirror(tmp_path: Path) -> None:
     assert output.read_text().startswith(
         "IMAGE_POSTGRES=ghcr.io/wislertt/e2e-data-platform-in-a-box/postgres:18.7@sha256:"
     )
+
+
+def test_down_on_a_fresh_checkout_writes_the_images_env_it_reads(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("IMAGE_REGISTRY", "upstream")
+    monkeypatch.setenv("COMPOSE_PROJECT_NAME", "e2e-test-fresh-checkout")
+    bakefile = load_bakefile()
+    images_env = tmp_path / ".env.images"
+    monkeypatch.setattr(bakefile, "IMAGES_ENV_FILE", images_env)
+
+    bakefile.bakebook.down()
+
+    assert images_env.read_text().startswith("IMAGE_POSTGRES=postgres:18.7@sha256:")
