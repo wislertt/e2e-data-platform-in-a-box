@@ -1,8 +1,38 @@
 # e2e-data-platform-in-a-box
 
-A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions.
+An end-to-end batch and streaming data platform for payments, with fraud detection (real-time and batch) as the thread through every part. One command brings it up in local Docker. CI runs it end to end, deploys a static site, then tears it down, for $0: GitHub's free Actions, Pages, GHCR and Releases are the only cloud, and nothing runs 24/7.
 
-Work in progress: the repo holds only its tooling so far. The roadmap (phases, exit criteria and what each phase builds) lands next, as roadmap notes in the `.tracker/` backlog.
+Work in progress: the repo holds its tooling and docs so far. The [roadmap](.tracker/backlog/roadmap/notes.md) lists the phases, what each builds and the cut line that ends it.
+
+## How it fits together
+
+Architecture diagram: to come, once the platform skeleton exists. It will show the spin-up order: platform, generation, producer (ingestion, transformation, serving), consumer.
+
+- **Generation**: a Go payments service on Postgres with a simulator that plants labelled fraud and follows a scenario calendar.
+- **Producer**: CDC through Debezium and Kafka, ECB FX rates through Spark, Flink fraud rules and card features, dbt on Trino over Iceberg tables in Polaris and an S3 object store.
+- **Consumer**: an Evidence site on GitHub Pages, the fraud model and its scoring service, a Text-to-SQL eval.
+- **Undercurrents**: Airflow, data contracts and quality checks, OpenMetadata, Grafana, and the platform itself (Compose and Terraform).
+
+The whole platform needs more memory than a free runner has, so every run is staged: each stage starts its services, does one step of the business day, writes to shared storage and stops. Streaming runs as a bounded job inside its stage, not beside batch; event-to-alert latency is still real and measured.
+
+Environments are `d`, `n` and `p`. `p` is the public site at the root and keeps its state between daily runs; `n` (replicated from `p`) and `d` (masked from `p`) are served under `/n/` and `/d/`.
+
+More detail: [architecture](docs/reference/architecture.md), [decisions](docs/adr/), [glossary](GLOSSARY.md).
+
+## Why this language here
+
+One language per component, each where it fits best.
+
+| Language   | Where                                                                   | Why                                                                                           |
+| ---------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Go         | payments service and simulator                                          | a common language for payment APIs, built to one small static binary                          |
+| Java       | Flink DataStream card features, market connectors                       | Flink's full DataStream API (keyed state, timers, side outputs) and the Kafka clients are JVM |
+| Python     | Spark ingest, Airflow DAGs, ML, Feast, MCP server, env data, bake tasks | the language of Airflow, Feast and the ML tools, and of bake itself                           |
+| SQL        | dbt models, Flink SQL fraud rules                                       | transforms and rules stay readable by analysts                                                |
+| TypeScript | Evidence site, DuckDB-WASM in-browser SQL                               | the site runs in the browser                                                                  |
+| HCL        | Terraform for buckets, roles, topics, dashboards                        | Terraform's own language                                                                      |
+
+Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs) and Rust (absent from data engineering postings; Java covers the connector).
 
 ## Development
 

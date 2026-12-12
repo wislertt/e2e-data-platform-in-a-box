@@ -4,4 +4,4 @@
 
 ## Contexts
 
-- [GLOSSARY.md](./GLOSSARY.md): this repo's own terms
+- [GLOSSARY.md](./GLOSSARY.md): the payments business and its data platform

@@ -15,11 +15,14 @@ A batch and streaming data platform for payments that runs in local Docker and f
 - Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
 - Read `docs/agents/steering.md` before editing a Steering file.
 
-- Read `path` before case: one line for each doc only this repo has.
+- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.
 
 ## Rules
 
-- Write each rule as one line, verb first: the wanted behaviour, with the exact command where one exists.
+- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.
+- Pass the business day into a job as input; never read the wall clock in pipeline logic.
+- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.
+- Name every bucket, namespace, table and export with a data prefix from `docs/reference/architecture.md`.
 
 ## Agent skills
 

@@ -1,0 +1,99 @@
+# Roadmap
+
+Status: needs-triage
+
+The phases, their cut lines, the stretch list, the facts to check before each phase, and the questions still open. How the platform is built is in [the architecture reference](../../../docs/reference/architecture.md); the reasons are in [the ADRs](../../../docs/adr/). Each phase becomes a spec in `.tracker/active/` when it starts.
+
+## Phases
+
+Each phase ends green in CI and deployed, so the repo is a working portfolio piece if work stops after any phase. Each phase has a cut line: the minimum that counts as done, and its exit criterion. What is above the cut line and not done by then moves to the next phase or to stretch. Stretch starts only after P3.
+
+### P0 Foundations
+
+Spec: [p0-foundations](../../active/p0-foundations/spec.md).
+
+Repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraform `core` with state in the object store, `d`, `n` and `p`, labels and locks, Pages, state store, image mirror. No Airflow yet: `bake` runs the stub jobs.
+
+- PR order: (1) boilerplate only: `bakefile.py` and root bakebook, Factories (Steering files, `.tracker/`), lint and pre-commit, a passing empty CI, a stub README; (2) the plan split into the repo docs; (3) the spike's result; then the platform skeleton.
+- Spike, on a `prototype/version-matrix` branch that never merges: Spark writes one Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its result, the versions file and a note on what failed along the way, is PR 3. Flink waits for P2.
+- Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds an Evidence page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
+- Conformance tests for S3 against RustFS and SeaweedFS, including Terraform locking and STS.
+- Measure: `bake measure <stage>` brings up every stage's Compose profile with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase re-measures its stage under real load.
+- `bakelib_next/` starts with the GitHub settings task and the archived-repo check.
+- Cut line: hello site deployed to `d`, `n` and `p` from a staged run with state carried between two runs.
+
+### P1 Batch
+
+Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, Evidence site from `mart`, incremental business days, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time.
+
+- Cut line: `fact.payment` with its dimensions and one `mart` table on the site, built daily from the chain.
+
+### P2 Streaming
+
+Flink compatibility check (Flink 2.3 with Polaris and vended credentials) first, then Kafka, Debezium, schema registry, Flink SQL rules, Java card features, Java market connectors, DLQs, pipeline metrics on the site, `--rate` replay, stress run and scale page.
+
+- Cut line: CDC through Flink rules into Iceberg with a DLQ; the market connector and stress run can slip.
+
+### P3 Quality and governance
+
+datacontract-cli, GX plus write-audit-publish, dbt tests, OpenMetadata, OpenTelemetry and Grafana (Terraform-provisioned), scenario calendar, determinism test, data quality page, masker for `d` with the boundary test.
+
+- Cut line: write-audit-publish with quarantined days, the data quality page, and the masker.
+
+### P4 AI/ML
+
+Model training, Feast, fraud model and real-time scoring, Evidently, embeddings, Text-to-SQL, MCP.
+
+- Cut line: offline model scored against labels, plus Text-to-SQL eval on the site.
+
+### History rewrite (after P4)
+
+Revisit at the end: with only milestone squashes on `main`, `main` may already be clean enough to skip this.
+
+The repo is public from day one (free Actions and Pages). The early history will be messy, so it is rewritten once, when every stage (0 to 5) runs end to end at the P4 cut line, and before stretch starts.
+
+- Before the rewrite, versions stay `0.x` and pre-release. Nothing should depend on a SHA or tag yet.
+- Rewrite `main` into milestone commits (one per phase, P0 to P4), each keeping the dates of the last commit it replaces. Force push with branch protection lifted for that push, then restore it.
+- A force push replaces only `main`. Tags, releases and GHCR images stay and must be removed explicitly:
+    - each release with its tag: `gh release delete <tag> --cleanup-tag --yes` (deleting only the tag leaves the release as an untagged draft)
+    - leftover tags without a release (pre-release tags): `git push origin --delete <tag>`, and locally
+    - old GHCR image versions: from the package settings or `gh api`
+- Versioning restarts: tag `v0.0.0` on the new first commit. semantic-release counts from there, and the next release on `main` gets its version from the milestone commits above it.
+- A `bake` task does the cleanup, with a dry run that lists everything it would delete.
+- Re-upload `p`'s latest state to a fresh release so the daily run continues from the same business day instead of rebuilding from the seed.
+- Delete the old workflow runs. Delete merged branches.
+- Accepted: closed PRs keep their original commits (GitHub keeps PR refs), and any fork keeps the old history. `main`, tags and releases are clean.
+- After the rewrite, no more rewrites: squash merges only.
+
+## Stretch
+
+- ClickHouse for real-time OLAP
+- Delta output beside Iceberg (delta-rs)
+- Kubernetes with kind and Helm
+- Contribute to `apache/terraform-provider-polaris` (no release yet), then move the Polaris `bake` step to it
+- Market price charts, if the terms allow
+
+## Facts to check at phase start
+
+- Checked on 2026-12-11 for P0: arm64 images exist for every service; MinIO's community image is gone (RustFS instead); Debezium moved to `quay.io`; Docker Hub allows 100 anonymous pulls per 6 hours; an arm64 runner has 46 GB free before cleanup, x64 22 GB (53 GB after); the S3 backend works against S3-compatible stores on a best-effort basis; providers for Kafka, PostgreSQL and Grafana are maintained (Grafana 5.0 is a fresh major); Polaris has no usable Terraform provider; Iceberg 1.12.0 supports Flink 2.1 to 2.3 and Spark up to 4.1, not 4.3.
+- Still open for P0: GHCR packages pushed by the mirror are public; RustFS and SeaweedFS handle `If-None-Match` for Terraform locking; SeaweedFS STS with its advanced IAM config (one Polaris blog post says it has none); RustFS's admin API for users and policies; Spark 4.1 with Polaris.
+- Before P1: Polaris with Spark and Trino under load (the spike proves only the basics).
+- Before P2: Flink 2.3 with Polaris and vended credentials (the Polaris guide pairs Flink 2.3 with the 2.1 runtime and static keys); Debezium 3.7 with Kafka 4.4.
+- Before P2: Coinbase and Kraken market data terms; Coinbase feed reachable from a GitHub runner; Debezium `no_data` snapshot mode after a restored dump.
+- Before P3: GX Core with Spark; Spark branch writes and fast-forward; Trino reads of Iceberg branches.
+- Before P3: OpenLineage support for Flink, else a gap in the lineage graph.
+- Before P3: dbt MetricFlow's open-source licence and Trino support; else Cube Core.
+- Before P4: Feast offline store with Trino or Spark; the model-training tool's local footprint (see "Open questions").
+
+## Open questions
+
+Raised in the 2026-12-11 review (job market and feasibility), not yet decided:
+
+- Flyte: keep as a labelled learning choice, cut (ML tasks in Airflow), or move to stretch. Its local setup runs Kubernetes inside Docker, the heaviest part of the stack, and it barely appears in job postings.
+- A free cloud touchpoint: Terraform modules for one cloud, run through `validate`, `plan` and tflint in CI, never applied. Optionally a Databricks Free Edition read of the Iceberg tables.
+- MLflow for experiment tracking and the model registry.
+- pgvector instead of LanceDB.
+- Feast and Evidently: keep in P4, or move to stretch with real-time scoring on a plain Redis lookup.
+- Kubernetes (kind, two or three services) promoted from stretch to the end of P3, for platform roles.
+- Smaller adds from the review: batch and streaming reconciliation test, `bake backfill <from> <to>`, an erasure scenario plus Trino access control and masked views, freshness and latency SLOs with alerts, Loki and Tempo, dbt slim CI, named supply-chain tools (Renovate, Trivy, SBOM, cosign), a cost page, a "start here" page that follows one fraud event.
+- Schema registry: Confluent Schema Registry (Confluent Community License) or an Apache-licensed one (Apicurio, Karapace). Folds into the P2 backup decision.

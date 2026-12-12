@@ -31,4 +31,7 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 
 ## More to read
 
-List here the docs only this repo has: its architecture, how to write tests, and the maintainer procedures in `docs/reference/`.
+- `README.md`: what the platform is, and the link to the roadmap.
+- `docs/reference/architecture.md`: each part of the platform, its role and the alternatives rejected.
+- `docs/adr/`: the decisions that are hard to reverse, with their reasons.
+- `GLOSSARY.md`: the domain terms.

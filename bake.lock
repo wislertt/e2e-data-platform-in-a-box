@@ -53,8 +53,10 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:20871e6d6ff6cbb3a67df00b129c06a3630f0fa7a7b0107438f4a9f58a2ac317"
+hash = "sha256:395d8278901a0e7bcde072d9720e30f6da8526865de58ba7121df6ba9b800144"
 editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
+editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n"
+editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the business day into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n- Name every bucket, namespace, table and export with a data prefix from `docs/reference/architecture.md`.\n"
 
 [managed-content."CODING_STANDARDS.md"]
 template = "bakelib.factories:coding-standards.md"
@@ -62,11 +64,13 @@ hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
-hash = "sha256:57d96e4e7ad1c2c17db802f07d6bd6221f461a0826edb927e20f55a3c81398a3"
+hash = "sha256:48f7636a59ef3b16b8e316f6d9f7224361f6a508cdbc999a11023c6c8afedf24"
+editable.repo = "- `README.md`: what the platform is, and the link to the roadmap.\n- `docs/reference/architecture.md`: each part of the platform, its role and the alternatives rejected.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n"
 
 [managed-content."GLOSSARY-MAP.md"]
 template = "bakelib.factories:glossary-map.md"
-hash = "sha256:648d006bf657454c83c9f8d51f41072b833efadf8e28c84c3b632bfcdf2c9252"
+hash = "sha256:50e5838f47529ea875b388f9ed80b582505731e1ca4ed36cc83c90f636dc3933"
+editable.repo = "- [GLOSSARY.md](./GLOSSARY.md): the payments business and its data platform\n"
 
 [managed-content."docs/adr/.gitkeep"]
 template = "bakelib.factories:gitkeep"
@@ -98,7 +102,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:4f826aea05894c3d9a99a5c407a9048a7270990d44bdad82294a3361106c5f02"
+hash = "sha256:891f0619dee2b6b9490cd23ca61205c67e77aa920f0fb2abdca7a93d9f99518a"
+editable.repo = "| File                             | Load    | Read by            | Edit when                  |\n| -------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                      | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"
