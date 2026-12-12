@@ -16,6 +16,7 @@ class RustFS:
     compose_file = PLATFORM_DIR / "stores" / "rustfs" / "compose.yaml"
     root_user = "rustfsadmin"
     root_secret = "rustfsadmin"  # local-only root key of a throwaway store
+    data_volume = "store-data"
 
     def apply_iam(self, compose: Compose, users: list[StoreUser]) -> list[str]:
         changes: list[str] = []

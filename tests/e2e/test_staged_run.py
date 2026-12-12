@@ -112,3 +112,19 @@ def test_a_run_with_no_state_rebuilds_from_the_seed(platform: Platform) -> None:
 
     assert built_page(platform) == Page(1, date(2026, 12, 14))
     assert hello_days(platform) == [date(2026, 12, 14)]
+
+
+def test_stage_5_sees_the_row_stage_2_wrote_through_the_packed_state(
+    platform: Platform, tmp_path: Path
+) -> None:
+    # the CI handoff: each stage is its own job, and only the packed volumes travel between them
+    bake("down", "--volumes")
+    bake("e2e", "--business-day", "2026-12-15", "--stage", "batch")
+
+    bake("pack-state", "--to", str(tmp_path))
+    assert running_services(platform) == set()
+    bake("down", "--volumes")
+    bake("unpack-state", "--from", str(tmp_path))
+    bake("e2e", "--business-day", "2026-12-15", "--stage", "site")
+
+    assert built_page(platform) == Page(1, date(2026, 12, 15))

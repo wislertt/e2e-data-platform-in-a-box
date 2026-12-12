@@ -1,0 +1,23 @@
+name: pr-unlock
+
+on:
+    pull_request:
+        types: [closed, unlabeled]
+
+permissions: {}
+
+concurrency:
+    group: pr-unlock-${{ github.event.pull_request.number }}
+    cancel-in-progress: false
+
+jobs:
+    shared-pr-unlock:
+        name: shared-pr-unlock
+        permissions:
+            contents: write # required by shared-pr-unlock.yml: delete the lock branch
+            pull-requests: read # read the deploy-* labels left on the pull request
+        uses: wislertt/zerv/.github/workflows/shared-pr-unlock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        with:
+            # the envs a deploy-<env> label can lock; n and p join when their deploys land
+            environments: '["d"]'
+            deploy_label_prefix: "deploy-"

@@ -25,6 +25,8 @@ class ObjectStore(Protocol):
     compose_file: Path
     root_user: str
     root_secret: str
+    # the Compose volume holding the store's data, part of the state
+    data_volume: str
 
     def apply_iam(self, compose: Compose, users: list[StoreUser]) -> list[str]:
         """Create or update the users and their policies; return what changed."""

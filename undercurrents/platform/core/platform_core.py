@@ -111,6 +111,10 @@ class Platform:
             region=REGION,
         )
 
+    def state_volumes(self) -> tuple[str, ...]:
+        """The Compose volumes that hold the state: the object store's and Polaris's Postgres."""
+        return (self.store.data_volume, "postgres-data")
+
     def down(self, volumes: bool = False) -> None:
         self.compose.run(
             "--profile",

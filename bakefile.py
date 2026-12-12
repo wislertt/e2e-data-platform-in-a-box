@@ -20,7 +20,11 @@ from bakelib import (
     params,
 )
 from bakelib.bakebooks.environ.base import EnvPriorityOrderType
-from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib.spaces.github_actions import (
+    ZERV_CHECK_DEPLOY_ENV_LABELS,
+    ZERV_FLOW,
+    ZervFlowJobs,
+)
 from bakelib_next.archived_repos import ArchivedReposSpace
 from bakelib_next.github_settings import (
     Environment,
@@ -31,6 +35,7 @@ from bakelib_next.github_settings import (
     Ruleset,
 )
 
+from undercurrents.platform.core import state_volumes
 from undercurrents.platform.core.platform_core import Platform
 from undercurrents.platform.images import (
     VERSIONS_FILE,
@@ -41,10 +46,12 @@ from undercurrents.platform.images import (
     render_env,
 )
 from undercurrents.platform.stages.batch import stage as batch_stage
+from undercurrents.platform.stages.site import pages
 from undercurrents.platform.stages.site import stage as site_stage
 from undercurrents.platform.stores.protocol import ObjectStoreName
 
 IMAGES_ENV_FILE = VERSIONS_FILE.parent / ".env.images"
+REPO = VERSIONS_FILE.parents[2]
 
 SQUASH_PULL_REQUEST = {
     "type": "pull_request",
@@ -206,6 +213,34 @@ class RootBakebook(
         self.platform().down(volumes=volumes)
 
     @command()
+    def pack_state(
+        self,
+        to: Annotated[
+            Path, typer.Option(help="Folder to write one tar per state volume to")
+        ],
+    ) -> None:
+        """Stop the platform and pack its state volumes (object store, Polaris's Postgres) for the next stage's job."""
+        for archive in state_volumes.pack(self.platform(), to):
+            print(f"packed {archive}")
+
+    @command()
+    def unpack_state(
+        self,
+        source: Annotated[
+            Path, typer.Option("--from", help="Folder `bake pack-state` wrote")
+        ],
+    ) -> None:
+        """Create the state volumes from `bake pack-state`'s tars; the volumes must not exist yet."""
+        state_volumes.unpack(self.platform(), source)
+
+    @command()
+    def publish_site(self, remote: str = "origin") -> None:
+        """Publish the env's built site to its gh-pages folder (root for p), one orphan commit, force-pushed."""
+        built = site_stage.site_dir(self.platform())
+        commit = pages.publish(REPO, built, env=str(self.env), remote=remote)
+        print(f"published {built} to {pages.BRANCH} as {commit}")
+
+    @command()
     def conformance(self) -> None:
         """Run the object store conformance suite against OBJECT_STORE on a throwaway platform core."""
         self._python_run("uv run pytest tests/conformance -v")
@@ -234,6 +269,11 @@ class RootBakebook(
             # need Docker and minutes; `bake conformance` and `uv run pytest tests/e2e` run them
             extra_args="--ignore=tests/conformance --ignore=tests/e2e",
         )
+
+    def _get_zerv_flow_jobs(self) -> ZervFlowJobs:
+        jobs = super()._get_zerv_flow_jobs()
+        jobs.ci.deploy_with_env.jobs.append(ZERV_CHECK_DEPLOY_ENV_LABELS)
+        return jobs
 
     def _get_ci_steps(self) -> dict[str, CiStep]:
         # P0 runs without secrets, so the token-based uploads are left out

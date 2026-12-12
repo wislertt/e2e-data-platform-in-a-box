@@ -322,7 +322,7 @@ Everything a stage writes ends up as files in a few Docker volumes:
 - Polaris's Postgres volume: the catalog (which tables exist, their current snapshot).
 - A `pg_dump` of the OLTP Postgres and the simulator's position (seed, calendar date).
 
-Locally the core services stay up and the volumes stay on disk, so nothing moves. In CI a job stops the services, tars the volumes and uploads them as an Actions artifact; the next job restores them and starts on top. Services are always stopped (or dumped) before their files are copied, so the copy is consistent. Kafka, Flink checkpoints and OpenSearch are not carried: each finishes inside its own stage.
+Locally the core services stay up and the volumes stay on disk, so nothing moves. In CI a job stops the services, tars the volumes and uploads them as an Actions artifact; the next job restores them and starts on top (`bake pack-state` and `bake unpack-state`, run by `.github/workflows/deploy-env.yml`). Services are always stopped (or dumped) before their files are copied, so the copy is consistent. Kafka, Flink checkpoints and OpenSearch are not carried: each finishes inside its own stage.
 
 ### Stages run on their own
 
@@ -394,6 +394,7 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows).
 
 - Locally `ENV` defaults to `d` (bakelib's lowest priority) with the local backend. Custom `BaseEnv` with `("d", "n", "p")` and one Env Bakebook each.
 - Pages uses the `gh-pages` branch deploy mode so `/d/` and `/n/` can live beside the root.
+- `gh-pages` is one orphan commit. `bake publish-site` replaces only its env's folder (the root for `p`, keeping `d/`, `n/` and `CNAME`), writes `.nojekyll`, and force-pushes that branch alone with a lease, so a deploy of another env in between is retried, not lost.
 - GitHub settings (labels, rulesets, Pages mode, the `d`, `n` and `p` environments, the approval on `p`) come from an idempotent `bake` task with `gh` and a dry run, kept in `bakelib_next/`.
 
 ### Branches and deploys

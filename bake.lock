@@ -13,7 +13,9 @@ hash = "sha256:88c76ca53786613df552b08a8f5771ef191514d3a2f14d0ea08903a8713ae217"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:51d839328e2599ef1a63132c6c9b444d6c27ae4e75bd73d8b4a1b07f082d0467"
+hash = "sha256:1f775585b3d3f15b4178f18faf00ae47f2d2b13a11a1632367b3140b36be5034"
+editable.deploy_with_env = "    deploy-d:\n        name: deploy-d\n        needs: check-deploy-env-labels\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages\n            packages: read # pull the mirrored images from GHCR\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: d\n            # the ref shared-pr-unlock.yml releases when the PR closes or loses the label\n            lock_key_owner: ${{ github.ref }}\n            unlock_after_deploy: false\n"
+editable.workflow_keys = "on:\n    pull_request:\n        # labeled: adding a deploy-<env> label starts the deploy without a new push\n        types: [opened, synchronize, reopened, labeled]\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: ci-caller-${{ github.event.pull_request.number || github.ref }}\n    cancel-in-progress: true\n"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"

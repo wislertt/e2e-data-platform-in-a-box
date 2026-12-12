@@ -1,0 +1,200 @@
+name: deploy-env
+
+on:
+    workflow_call:
+        inputs:
+            env:
+                description: "Environment to deploy: d, n or p"
+                required: true
+                type: string
+            business_day:
+                description: "Business day to run, as YYYY-MM-DD; empty runs today's UTC date"
+                required: false
+                type: string
+                default: ""
+            lock_key_owner:
+                description: "Owner of the env lock: the PR's ref, so closing or unlabelling the PR releases it"
+                required: true
+                type: string
+            unlock_after_deploy:
+                description: "Release the env lock when the deploy ends; a PR keeps it until it closes or loses the label"
+                required: true
+                type: boolean
+
+permissions: {}
+
+defaults:
+    run:
+        shell: bash
+
+env:
+    ENV: ${{ inputs.env }}
+    IMAGE_REGISTRY: ghcr.io/${{ github.repository }}
+    STATE_DIR: ${{ github.workspace }}/.handoff/state
+    # the site stage writes the build to consumer/site/build/<Compose project>, which defaults to e2e-<env>
+    SITE_DIR: consumer/site/build/e2e-${{ inputs.env }}
+
+jobs:
+    lock:
+        name: lock-${{ inputs.env }}
+        permissions:
+            contents: write # required by shared-lock.yml: create the lock branch
+        uses: wislertt/zerv/.github/workflows/shared-lock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        with:
+            key: ${{ inputs.env }}
+            key_owner: ${{ inputs.lock_key_owner }}
+            job_name: lock-${{ inputs.env }}
+            # another PR holds the lock until it closes or loses its label
+            wait_for_lock_timeout_in_sec: 3600
+
+    business-day:
+        name: business-day
+        needs: lock
+        permissions: {}
+        runs-on: ubuntu-24.04
+        timeout-minutes: 5
+        outputs:
+            day: ${{ steps.day.outputs.day }}
+        steps:
+            - name: pick-business-day
+              id: day
+              env:
+                  BUSINESS_DAY: ${{ inputs.business_day }}
+              # the trigger picks the day once, so every stage job runs the same one
+              run: echo "day=${BUSINESS_DAY:-$(date -u +%F)}" >> "$GITHUB_OUTPUT"
+
+    stage-batch:
+        name: stage-batch-${{ inputs.env }}
+        needs: business-day
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        steps:
+            - &free-disk
+              name: free-disk
+              # the stage's images do not fit beside the runner's preinstalled toolchains
+              run: |
+                  sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium
+                  sudo docker image prune --all --force > /dev/null
+                  df -h /
+
+            - &checkout
+              name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - &setup-mise
+              name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+              with:
+                  install_args: terraform uv
+
+            - &install-dependencies
+              name: install-dependencies
+              run: |
+                  uv sync --frozen
+                  echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - &login-ghcr
+              name: login-ghcr
+              env:
+                  GITHUB_TOKEN: ${{ github.token }}
+              run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GITHUB_TOKEN"
+
+            - name: run-stage
+              env:
+                  BUSINESS_DAY: ${{ needs.business-day.outputs.day }}
+              run: bake e2e --business-day "$BUSINESS_DAY" --stage batch
+
+            - name: pack-state
+              run: bake pack-state --to "$STATE_DIR"
+
+            - name: upload-state
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: state-${{ inputs.env }}-after-batch
+                  path: ${{ env.STATE_DIR }}
+                  if-no-files-found: error
+                  retention-days: 1
+
+    stage-site:
+        name: stage-site-${{ inputs.env }}
+        needs: [business-day, stage-batch]
+        permissions:
+            contents: read
+            packages: read # pull the mirrored images from GHCR
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        steps:
+            - *free-disk
+            - *checkout
+            - *setup-mise
+            - *install-dependencies
+            - *login-ghcr
+
+            - name: download-state
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: state-${{ inputs.env }}-after-batch
+                  path: ${{ env.STATE_DIR }}
+
+            - name: unpack-state
+              run: bake unpack-state --from "$STATE_DIR"
+
+            - name: run-stage
+              env:
+                  BUSINESS_DAY: ${{ needs.business-day.outputs.day }}
+              run: bake e2e --business-day "$BUSINESS_DAY" --stage site
+
+            - name: stop-platform
+              run: bake down
+
+            - name: upload-site
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: site-${{ inputs.env }}
+                  path: ${{ env.SITE_DIR }}
+                  if-no-files-found: error
+                  retention-days: 7
+
+    publish-site:
+        name: publish-site-${{ inputs.env }}
+        needs: stage-site
+        permissions:
+            contents: write # force-push the gh-pages branch
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # publish-site pushes gh-pages with the checkout's token
+                  persist-credentials: true
+
+            - *setup-mise
+            - *install-dependencies
+
+            - name: download-site
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: site-${{ inputs.env }}
+                  path: ${{ env.SITE_DIR }}
+
+            - name: publish-site
+              run: bake publish-site
+
+    unlock:
+        name: unlock-${{ inputs.env }}
+        needs: [lock, publish-site]
+        if: ${{ always() && inputs.unlock_after_deploy && needs.lock.result != 'skipped' }}
+        permissions:
+            contents: write # required by shared-unlock.yml: delete the lock branch
+        uses: wislertt/zerv/.github/workflows/shared-unlock.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        with:
+            key: ${{ inputs.env }}
+            key_owner: ${{ inputs.lock_key_owner }}
+            job_name: unlock-${{ inputs.env }}

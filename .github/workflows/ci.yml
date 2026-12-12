@@ -3,7 +3,8 @@ name: ci
 
 on:
     pull_request:
-        types: [opened, synchronize, reopened]
+        # labeled: adding a deploy-<env> label starts the deploy without a new push
+        types: [opened, synchronize, reopened, labeled]
 
 permissions:
     contents: read
@@ -59,3 +60,29 @@ jobs:
         uses: $/.github/workflows/lint.yml
 
     # additional jobs
+
+    # ====================================================
+    # Deployment with environment
+    # ====================================================
+    check-deploy-env-labels:
+        name: check-deploy-env-labels
+        permissions:
+            pull-requests: read # read the deploy-* labels of the pull request
+        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@9ed6f1ceac790ad4eb3c5712a37b683f99f030b2 # v0.8.50
+        with:
+            prefix: "deploy-"
+
+    # additional jobs
+    deploy-d:
+        name: deploy-d
+        needs: check-deploy-env-labels
+        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}
+        permissions:
+            contents: write # the zerv env lock is a git ref, and the site is pushed to gh-pages
+            packages: read # pull the mirrored images from GHCR
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: d
+            # the ref shared-pr-unlock.yml releases when the PR closes or loses the label
+            lock_key_owner: ${{ github.ref }}
+            unlock_after_deploy: false
