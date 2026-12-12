@@ -342,3 +342,4 @@ __marimo__/
 .scratch
 
 # Your own entries go below
+.terraform/

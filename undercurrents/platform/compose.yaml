@@ -1,0 +1,61 @@
+# The platform core: Polaris and its Postgres. The object store comes from stores/<OBJECT_STORE>/compose.yaml.
+# Images come from the generated .env.images; credentials are local-only and passed in by bake.
+services:
+    postgres:
+        image: ${IMAGE_POSTGRES:?run bake up}
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run bake up}
+        ports:
+            - "127.0.0.1::5432"
+        volumes:
+            - postgres-data:/var/lib/postgresql
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    polaris-bootstrap:
+        image: ${IMAGE_POLARIS_ADMIN_TOOL:?run bake up}
+        profiles: [polaris]
+        depends_on:
+            postgres:
+                condition: service_healthy
+        environment: &polaris-jdbc
+            POLARIS_PERSISTENCE_TYPE: relational-jdbc
+            POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
+            QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/polaris
+            QUARKUS_DATASOURCE_USERNAME: sa_polaris
+            QUARKUS_DATASOURCE_PASSWORD: ${POLARIS_DB_PASSWORD:?run bake up}
+        command:
+            [
+                "bootstrap",
+                "--realm=POLARIS",
+                "--credential=POLARIS,root,${POLARIS_ROOT_SECRET:?run bake up}",
+            ]
+
+    polaris:
+        image: ${IMAGE_POLARIS:?run bake up}
+        profiles: [polaris]
+        depends_on:
+            polaris-bootstrap:
+                condition: service_completed_successfully
+        environment:
+            <<: *polaris-jdbc
+            POLARIS_REALM_CONTEXT_REALMS: POLARIS
+            QUARKUS_OTEL_SDK_DISABLED: "true"
+            AWS_REGION: us-east-1
+            # the store user Polaris calls STS AssumeRole with; the store IAM step creates it
+            AWS_ACCESS_KEY_ID: ${POLARIS_STORE_USER:?run bake up}
+            AWS_SECRET_ACCESS_KEY: ${POLARIS_STORE_SECRET:?run bake up}
+        ports:
+            - "127.0.0.1::8181"
+        healthcheck:
+            test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8182/q/health"]
+            interval: 2s
+            timeout: 5s
+            retries: 60
+
+volumes:
+    postgres-data:

@@ -12,6 +12,8 @@ COMPOSE_GLOBS = ("compose*.y*ml", "docker-compose*.y*ml")
 IMAGE_VARIABLE = re.compile(r"\$\{(IMAGE_[A-Z0-9_]+)(:?\?[^}]*)?\}")
 # GHCR answers DENIED for a package that was never pushed
 MISSING_MARKERS = ("MANIFEST_UNKNOWN", "NAME_UNKNOWN", "NOT_FOUND", "DENIED")
+# IMAGE_REGISTRY value that pulls each pinned ref from its upstream registry, for a machine before the mirror runs
+UPSTREAM = "upstream"
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,8 @@ class Image:
         return f"{self.repository}:{self.tag}@{self.digest}"
 
     def mirror_ref(self, registry: str) -> str:
+        if registry == UPSTREAM:
+            return self.source_ref
         return f"{registry}/{self.key}:{self.tag}@{self.digest}"
 
 

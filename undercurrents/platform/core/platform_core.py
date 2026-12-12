@@ -1,0 +1,163 @@
+"""The platform core for one environment: the object store, Polaris and its Postgres, and their setup."""
+
+import os
+from dataclasses import dataclass
+from functools import cached_property
+
+from undercurrents.platform.core.compose import Compose
+from undercurrents.platform.core.config import PLATFORM_DIR, PlatformConfig, load_config
+from undercurrents.platform.core.polaris import Polaris
+from undercurrents.platform.core.s3 import S3
+from undercurrents.platform.core.terraform import CORE_DIR, Terraform
+from undercurrents.platform.stores.protocol import (
+    S3_PORT,
+    S3_SERVICE,
+    StoreUser,
+    get_store,
+)
+
+IMAGES_ENV = PLATFORM_DIR / ".env.images"
+REGION = "us-east-1"
+
+
+@dataclass(frozen=True)
+class LocalCredentials:
+    """Credentials of throwaway local containers; P0 has no real secrets."""
+
+    postgres_password: str = "postgres"
+    polaris_db_password: str = "sa-polaris-db"
+    polaris_root_secret: str = "s3cr3t"
+    polaris_store_user: str = "sa-polaris"
+    polaris_store_secret: str = "sa-polaris-store"
+
+
+class Platform:
+    def __init__(
+        self,
+        env: str,
+        object_store: str = "rustfs",
+        project: str | None = None,
+    ) -> None:
+        self.config: PlatformConfig = load_config(env)
+        self.store = get_store(object_store)
+        self.project = project or os.environ.get("COMPOSE_PROJECT_NAME") or f"e2e-{env}"
+        self.credentials = LocalCredentials()
+
+    @cached_property
+    def compose(self) -> Compose:
+        c = self.credentials
+        return Compose(
+            project=self.project,
+            files=[self.store.compose_file, PLATFORM_DIR / "compose.yaml"],
+            env_file=IMAGES_ENV,
+            env={
+                "STORE_ROOT_USER": self.store.root_user,
+                "STORE_ROOT_SECRET": self.store.root_secret,
+                "POSTGRES_PASSWORD": c.postgres_password,
+                "POLARIS_DB_PASSWORD": c.polaris_db_password,
+                "POLARIS_ROOT_SECRET": c.polaris_root_secret,
+                "POLARIS_STORE_USER": c.polaris_store_user,
+                "POLARIS_STORE_SECRET": c.polaris_store_secret,
+            },
+        )
+
+    # Steps of `bake up`, in order
+
+    def start_store_and_postgres(self) -> None:
+        self.compose.run("up", "--detach", "--wait", S3_SERVICE, "postgres")
+
+    def ensure_state_bucket(self) -> bool:
+        return self.s3_root().ensure_bucket(self.config.state_bucket)
+
+    def apply_terraform_core(self) -> bool:
+        tf = self.terraform_core()
+        tf.init(self.terraform_backend())
+        return tf.apply_if_changed(self.terraform_variables())
+
+    def apply_store_iam(self) -> list[str]:
+        return self.store.apply_iam(self.compose, self.store_users())
+
+    def start_polaris(self) -> None:
+        self.compose.run("--profile", "polaris", "up", "--detach", "--wait", "polaris")
+
+    def setup_polaris(self) -> list[str]:
+        return self.polaris().setup(
+            self.config,
+            internal_s3_endpoint=f"http://{S3_SERVICE}:{S3_PORT}",
+            region=REGION,
+        )
+
+    def down(self, volumes: bool = False) -> None:
+        self.compose.run(
+            "--profile",
+            "polaris",
+            "--profile",
+            "tools",
+            "down",
+            "--remove-orphans",
+            *(["--volumes"] if volumes else []),
+        )
+
+    # Access for setup steps and tests
+
+    def s3_endpoint(self) -> str:
+        return f"http://{self.compose.host_address(S3_SERVICE, S3_PORT)}"
+
+    def polaris_url(self) -> str:
+        return f"http://{self.compose.host_address('polaris', 8181)}"
+
+    def s3_root(self) -> S3:
+        return S3(
+            self.s3_endpoint(), self.store.root_user, self.store.root_secret, REGION
+        )
+
+    def polaris(self) -> Polaris:
+        return Polaris(self.polaris_url(), "root", self.credentials.polaris_root_secret)
+
+    def terraform_core(self, data_dir_name: str | None = None) -> Terraform:
+        return Terraform(
+            CORE_DIR,
+            env={
+                "AWS_ACCESS_KEY_ID": self.store.root_user,
+                "AWS_SECRET_ACCESS_KEY": self.store.root_secret,
+                "TF_PLUGIN_CACHE_DIR": str(_plugin_cache()),
+            },
+            data_dir=CORE_DIR / ".terraform" / (data_dir_name or self.project),
+        )
+
+    def terraform_backend(self) -> str:
+        return f'bucket = "{self.config.state_bucket}"\nendpoints = {{ s3 = "{self.s3_endpoint()}" }}\n'
+
+    def terraform_variables(self) -> dict[str, object]:
+        host, port = self.compose.host_address("postgres", 5432).rsplit(":", 1)
+        return {
+            "buckets": [
+                b for b in self.config.buckets if b != self.config.state_bucket
+            ],
+            "s3_endpoint": self.s3_endpoint(),
+            "postgres_host": host,
+            "postgres_port": int(port),
+            "postgres_password": self.credentials.postgres_password,
+            "polaris_db_password": self.credentials.polaris_db_password,
+        }
+
+    def store_users(self) -> list[StoreUser]:
+        catalog_buckets = [self.config.bucket(ns) for ns in self.config.namespaces]
+        resources = [f"arn:aws:s3:::{b}" for b in catalog_buckets] + [
+            f"arn:aws:s3:::{b}/*" for b in catalog_buckets
+        ]
+        policy = {
+            "Version": "2012-10-17",
+            "Statement": [
+                {"Effect": "Allow", "Action": ["s3:*"], "Resource": resources},
+                {"Effect": "Allow", "Action": ["sts:AssumeRole"], "Resource": ["*"]},
+            ],
+        }
+        c = self.credentials
+        return [StoreUser(c.polaris_store_user, c.polaris_store_secret, policy)]
+
+
+def _plugin_cache() -> os.PathLike[str]:
+    path = CORE_DIR / ".terraform" / "plugin-cache"
+    path.mkdir(parents=True, exist_ok=True)
+    return path

@@ -70,7 +70,7 @@ undercurrents/
    env-data/               Python: replicator and masker (p to n, p to d), scale and rate knobs
    observability/          Grafana dashboards, alerts, DLQ monitors
    orchestration/          Python: Airflow 3 DAGs
-   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml and its Python mirror
+   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, images.yaml and its Python mirror; core/ (Python) brings the core up and sets it up; stores/<name>/ holds each object store's Compose fragment and adapter
    security/               secrets.yaml: every secret by name and purpose
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib
 ```
@@ -271,7 +271,7 @@ Built in P2. Record-level failures go to a dead letter: not silently dropped, an
 
 - Root bakebook: `PythonSpace`, `MetaBakebook`, `BaseFactory`, `LocalMarkdownTrackerFactory`, `ZervFlowFactory`, managed `ci.yml` and `cd.yml`.
 - Each leaf folder of the tree is a SubBakebook with its own environment; `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
-- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`.
+- Root commands: `e2e`, `state`, `site`, `dlq`, `up` and `fixtures`. P0 adds `down` and `conformance`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake` and `bakelib`, never this repo's code (import-linter enforces it).
@@ -356,7 +356,7 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 ## Images
 
 - One versions file, `undercurrents/platform/images.yaml`, lists every image as `name:tag@digest` plus the Iceberg jar versions. Compose reads image names from a `bake`-generated env file, so local runs and CI pull the same digests.
-- `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=ghcr.io/wislertt/e2e-data-platform-in-a-box/<key>:<tag>@<digest>` line per image (`<KEY>` is the `images.yaml` key in upper snake case). Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` points the file at another registry, such as a local one.
+- `bake images-env` writes the gitignored `undercurrents/platform/.env.images`, one `IMAGE_<KEY>=ghcr.io/wislertt/e2e-data-platform-in-a-box/<key>:<tag>@<digest>` line per image (`<KEY>` is the `images.yaml` key in upper snake case). Compose services name their image only as `${IMAGE_<KEY>}`; a test fails on any other `image:`. `IMAGE_REGISTRY` points the file at another registry, such as a local one; `IMAGE_REGISTRY=upstream` names each image by its pinned upstream ref, for a machine before the mirror has run.
 - A mirror job (`.github/workflows/mirror-images.yml`, running `bake mirror-images`) copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
@@ -369,7 +369,7 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 - Components meet through standard protocols, never product-specific features: S3, Iceberg REST, the Kafka protocol, JDBC, OTLP. A product-specific feature is allowed only behind that component's adapter, and the README lists it as migration debt.
 - One setting picks the option, for example `OBJECT_STORE=rustfs|seaweedfs`: its Compose service, config fragment and adapter steps.
-- One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read.
+- One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read. `bake conformance` runs it (`tests/conformance/`) on a throwaway core.
 - One primary option runs the daily chain and is the only one that produces fixtures. Backups run in a weekly compat job and on PRs that touch `undercurrents/platform/`.
 - Backups: the object store in P0 (SeaweedFS; if its STS fails conformance, it stays with static keys and the README says so). Each other component's backup is decided at its phase start: catalog in P1 (Lakekeeper a likely candidate), schema registry in P2. The rest keep the protocol seam with no second option until there is a reason.
 

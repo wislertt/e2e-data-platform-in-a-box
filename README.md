@@ -43,3 +43,18 @@ bake test
 ```
 
 `ENV` picks the environment (`d`, `n` or `p`) and defaults to `d`.
+
+```bash
+bake up                   # the platform core: object store, Polaris and its Postgres, set up
+bake down [--volumes]     # stop it; --volumes also deletes its state
+bake conformance          # the object store conformance suite on a throwaway core
+```
+
+Until the image mirror has run, set `IMAGE_REGISTRY=upstream` to pull each pinned image from its upstream registry. `OBJECT_STORE` picks the object store and defaults to `rustfs`.
+
+### Migration debt
+
+Product-specific features the platform uses, each behind its component's adapter or setup step:
+
+- RustFS: store users and policies go through its admin API with the `rc` CLI (`undercurrents/platform/stores/rustfs/`).
+- Polaris: namespaces in their own buckets need the catalog property `polaris.config.namespace-custom-location.enabled`; principals get fixed local credentials through `POST /principals/{name}/reset` (`undercurrents/platform/core/polaris.py`).

@@ -1,0 +1,14 @@
+# Platform names and the access policy, read by bake. See docs/reference/architecture.md, "Naming" and "Data prefixes".
+domain: pay
+# fixed so bucket names survive lost state; never derived at random
+bucket_suffix: k3f9
+# one bucket per entry, named bkt-<env>-<domain>-<entry>-<suffix>
+buckets: [raw, int, stg, fact, dim, mart, mart-ml, log-airflow, exp-site, tfstate]
+# the catalog's namespaces; each one's location is the bucket of the same prefix
+namespaces: [raw, int, stg, fact, dim, mart]
+# Polaris principals and the namespaces each may write or only read
+principals:
+    sa-spark:
+        write: [raw, int]
+    sa-trino:
+        read: [raw, int, stg, fact, dim, mart]

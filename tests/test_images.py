@@ -40,6 +40,17 @@ def test_env_file_names_each_image_by_its_mirror_ref(tmp_path: Path) -> None:
     )
 
 
+def test_upstream_registry_names_each_image_by_its_pinned_ref(tmp_path: Path) -> None:
+    images = load_images(write_versions(tmp_path))
+
+    env = render_env(images, registry="upstream")
+
+    assert env == (
+        f"IMAGE_POSTGRES=postgres:18.7@{DIGEST_A}\n"
+        f"IMAGE_POLARIS_ADMIN_TOOL=apache/polaris-admin-tool:1.9.1@{DIGEST_B}\n"
+    )
+
+
 class FakeRegistries:
     """Stands in for crane: knows which refs exist and records copies."""
 

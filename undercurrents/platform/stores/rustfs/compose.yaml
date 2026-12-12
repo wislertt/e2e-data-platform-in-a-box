@@ -1,0 +1,28 @@
+# RustFS as the object store: the store service and its admin CLI.
+services:
+    store:
+        image: ${IMAGE_RUSTFS:?run bake up}
+        environment:
+            RUSTFS_ACCESS_KEY: ${STORE_ROOT_USER:?run bake up}
+            RUSTFS_SECRET_KEY: ${STORE_ROOT_SECRET:?run bake up}
+            RUSTFS_VOLUMES: /data
+            RUSTFS_ADDRESS: ":9000"
+            RUSTFS_CONSOLE_ENABLE: "false"
+        ports:
+            - "127.0.0.1::9000"
+        volumes:
+            - store-data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:9000/health"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+
+    store-cli:
+        image: ${IMAGE_RUSTFS_CLI:?run bake up}
+        profiles: [tools]
+        environment:
+            RC_HOST_store: http://${STORE_ROOT_USER}:${STORE_ROOT_SECRET}@store:9000
+
+volumes:
+    store-data:

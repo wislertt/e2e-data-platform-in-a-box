@@ -25,7 +25,8 @@ editable.test_os = "ubuntu-latest"
 
 [managed-content.".gitignore"]
 template = "bakelib.spaces.base:gitignore"
-hash = "sha256:80c93fd43cd2f9a984be665a8c95b6b75528d34c90ab86daadcff7063af7ef8d"
+hash = "sha256:04b176f64ed37bead7e66e9540fd4ba598938a1fe9b41c88245b98b3e601642b"
+editable.repo = ".terraform/\n"
 
 [managed-content.".pre-commit-config.yaml"]
 template = "bakelib.spaces.git_hooks:pre-commit-config.yaml"
