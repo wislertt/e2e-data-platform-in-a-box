@@ -3,7 +3,7 @@ name: ci
 
 on:
     pull_request:
-        types: [opened, synchronize, reopened]
+        types: [opened, synchronize, reopened, labeled]
 
 permissions:
     contents: read
@@ -67,3 +67,10 @@ jobs:
 
     e2e:
         uses: $/.github/workflows/e2e.yml
+
+    deploy-d:
+        needs: e2e
+        if: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-d') }}
+        permissions:
+            contents: write # the deploy job pushes the gh-pages branch
+        uses: $/.github/workflows/deploy.yml

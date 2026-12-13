@@ -14,8 +14,9 @@ editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:63d6bdac81178964c8078e9551aff325374d3b0ae71e3f9e30622e23f018ce4d"
-editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n"
+hash = "sha256:7677682224c4d1f9f0d2f16dcafb0b02e88c4ce5c410dbd67105b8dd87f90430"
+editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    deploy-d:\n        needs: e2e\n        if: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-d') }}\n        permissions:\n            contents: write # the deploy job pushes the gh-pages branch\n        uses: $/.github/workflows/deploy.yml\n"
+editable.workflow_keys = "on:\n    pull_request:\n        types: [opened, synchronize, reopened, labeled]\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: ci-caller-${{ github.event.pull_request.number || github.ref }}\n    cancel-in-progress: true\n"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"

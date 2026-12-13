@@ -1,0 +1,45 @@
+name: deploy
+
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    deploy:
+        name: deploy-d
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 15
+        permissions:
+            contents: write # push the gh-pages branch
+        env:
+            ENV: d
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  # publish-site pushes gh-pages with the checkout's token
+                  persist-credentials: true
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+            - name: install-dependencies
+              run: uv sync --all-extras --all-groups --frozen
+
+            - name: setup-path
+              run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: download-site
+              uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: site-d
+                  path: ${{ runner.temp }}/site-d
+
+            - name: publish-site
+              run: bake publish-site --site "$RUNNER_TEMP/site-d"

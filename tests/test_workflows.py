@@ -101,3 +101,67 @@ def test_ci_runs_the_e2e_chain_in_one_arm_job_with_no_secrets_and_uploads_the_si
         step.get("uses", "").startswith("actions/upload-artifact@")
         for step in job["steps"]
     )
+
+
+def test_a_push_or_a_new_label_reruns_ci() -> None:
+    types = load(WORKFLOWS / "ci.yml")["on"]["pull_request"]["types"]
+
+    assert {"synchronize", "labeled"} <= set(types)
+
+
+def test_ci_deploys_d_only_with_the_deploy_d_label_and_only_after_e2e_passes() -> None:
+    caller = called(WORKFLOWS, "ci.yml")["deploy.yml"]
+    condition = caller["if"]
+    needs = caller["needs"]
+
+    assert "e2e" in ([needs] if isinstance(needs, str) else needs)
+    assert "contains(github.event.pull_request.labels.*.name, 'deploy-d')" in condition
+    # a status function in `if` would run the deploy after a failed or skipped e2e
+    for status in ("always()", "failure()", "cancelled()"):
+        assert status not in condition
+
+
+def test_the_deploy_publishes_the_site_the_e2e_job_uploaded() -> None:
+    (e2e,) = load(WORKFLOWS / "e2e.yml")["jobs"].values()
+    (deploy,) = load(WORKFLOWS / "deploy.yml")["jobs"].values()
+
+    def artifacts(job: dict[str, Any], action: str) -> list[str]:
+        return [
+            step["with"]["name"]
+            for step in job["steps"]
+            if step.get("uses", "").startswith(f"actions/{action}@")
+        ]
+
+    assert artifacts(deploy, "download-artifact") == artifacts(e2e, "upload-artifact")
+    assert any(
+        step.get("run", "").startswith("bake publish-site") for step in deploy["steps"]
+    )
+
+
+# bake writes these jobs into the managed ci.yml and cd.yml
+MANAGED_WRITERS = {
+    ("ci.yml", "tag-pre-release"),
+    ("cd.yml", "semantic-release"),
+    ("cd.yml", "create-version-prefix-tags"),
+}
+
+
+def contents_writers(workflows: Path) -> set[tuple[str, str]]:
+    writers = set()
+    for path in sorted(workflows.glob("*.y*ml")):
+        workflow = load(path)
+        for scope, permissions in [("", workflow.get("permissions"))] + [
+            (name, job.get("permissions")) for name, job in workflow["jobs"].items()
+        ]:
+            if permissions == "write-all" or (
+                isinstance(permissions, dict) and permissions.get("contents") == "write"
+            ):
+                writers.add((path.name, scope))
+    return writers
+
+
+def test_only_the_deploy_job_and_its_caller_can_write_contents() -> None:
+    assert contents_writers(WORKFLOWS) - MANAGED_WRITERS == {
+        ("ci.yml", "deploy-d"),
+        ("deploy.yml", "deploy"),
+    }
