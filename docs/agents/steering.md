@@ -76,4 +76,5 @@ Load: pushed (in every context), pointed (reached through a pointer), skill (loa
 | File                                        | Load    | Read by            | Edit when                  |
 | ------------------------------------------- | ------- | ------------------ | -------------------------- |
 | `README.md`                                 | pointed | Explore            | Navigation, Stale steering |
+| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |
 | `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |

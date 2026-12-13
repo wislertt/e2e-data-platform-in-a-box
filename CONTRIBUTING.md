@@ -32,4 +32,6 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 ## More to read
 
 - `README.md`: what the platform is.
+- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.
 - `docs/adr/`: the decisions that are hard to reverse, with their reasons.
+- `GLOSSARY.md`: the domain terms.
