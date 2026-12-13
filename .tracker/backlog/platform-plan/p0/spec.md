@@ -8,25 +8,27 @@ A first pass built all of P0 in one branch, `backup/p0-foundations`, kept on Git
 
 ## PRs
 
-One seed per PR in `prs/`. Each adds about one component, pins only the images its own components start, and ends with a demo. Before a PR starts, `/grill-with-docs` on its seed, then `/to-spec` into `.tracker/active/<branch-slug>/`; the spec absorbs the seed and the seed file is deleted (see `docs/agents/issue-tracker.md`). The table stays as the P0 map.
+One seed per PR in `prs/`. Each adds about one component, pins only the images its own components start, and ends with a demo. Before a PR starts, `/grill-with-docs` on its seed, then `/to-spec` into `.tracker/active/<branch-slug>/`; the spec absorbs the seed and the seed file is deleted (see `docs/agents/issue-tracker.md`). The table stays as the P0 map. Its rows are in build order; a PR's number is its ID, so a PR added later keeps the next free number.
 
-| PR                              | Adds                                                   | Demo                                             | Blocked by |
-| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ---------- |
-| 01 Skeleton (merged)            | bake tooling, CI, tracker, `bakelib_next`              | lint and tests pass in CI                        | none       |
-| 02 Docs                         | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01         |
-| 03 Object store                 | RustFS, the component shape, the versions file         | S3 contract tests pass                           | 01         |
-| 04 Terraform core               | buckets, state in the store with locking               | a second `bake up` plans nothing                 | 03         |
-| 05 Catalog                      | Postgres and Polaris, catalog `pay` (static store key) | a table round-trips through Polaris              | 04         |
-| 06 Scoped credentials           | store IAM and STS, Polaris credential vending          | a write outside the table's location is refused  | 05         |
-| 07 Batch write                  | stage 2 entry point, Spark job                         | the day's row is in `raw.hello`                  | 06         |
-| 08 Query                        | Trino                                                  | Trino reads the row back                         | 07         |
-| 09 Site                         | export and Astro site                                  | the site shows row count and last day, locally   | 08         |
-| 10 Deploy                       | env set, settings task, labels and locks, Pages        | `deploy-d` deploys `d`; `main` deploys all three | 09         |
-| 11 State store                  | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10         |
-| 12 Image upkeep                 | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03         |
-| 13 Backup store                 | SeaweedFS adapter, compat job                          | the same conformance tests run on SeaweedFS      | 08         |
-| 14 Measure                      | `bake measure`, 8 GB budget                            | a report per P0 stage                            | 09         |
-| 15 Daily schedule and milestone | daily `p` run, P0 squash to `main`                     | the schedule publishes the site                  | 11         |
+| PR                    | Adds                                                   | Demo                                             | Blocked by         |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------ | ------------------ |
+| 01 Skeleton (merged)  | bake tooling, CI, tracker, `bakelib_next`              | lint and tests pass in CI                        | none               |
+| 02 Docs               | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01                 |
+| 03 Object store       | RustFS, the component shape, the leaf's pin file       | the object store's tests pass                    | 01                 |
+| 16 Walking skeleton   | stub stages 2 and 5, `bake e2e`, e2e in CI, Pages      | `deploy-d` publishes the page under `/d/`        | 03                 |
+| 10 Deploy             | env set, settings task, locks, one job per stage       | `deploy-d` deploys `d`; `main` deploys all three | 16                 |
+| 11 State store        | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10                 |
+| 15 Daily schedule     | daily `p` run on `main`'s code                         | a dispatch advances `p` and publishes the site   | 11                 |
+| 12 Image upkeep       | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03                 |
+| 04 Terraform core     | buckets, state in the store with locking               | a second `bake up` plans nothing                 | 03                 |
+| 05 Catalog            | Postgres and Polaris, catalog `pay` (static store key) | a table round-trips through Polaris              | 04                 |
+| 06 Scoped credentials | store IAM and STS, Polaris credential vending          | a write outside the table's location is refused  | 05                 |
+| 07 Batch write        | Spark replaces the stage 2 stub writer                 | the day's row is in `raw.hello`                  | 06, 16             |
+| 08 Query              | Trino                                                  | Trino reads the row back                         | 07                 |
+| 09 Site               | export through Trino, DuckDB-WASM and Plot on the site | the site shows row count and last day, locally   | 08                 |
+| 13 Backup store       | SeaweedFS adapter, compat job                          | the same conformance tests run on SeaweedFS      | 08                 |
+| 14 Measure            | `bake measure`, 8 GB budget                            | a report per P0 stage                            | 09                 |
+| 17 P0 milestone       | `develop` squash-merged to `main`, `v0.1.0`            | the real chain deployed to `d`, `n` and `p`      | 09, 12, 13, 14, 15 |
 
 The user stories and decisions below describe P0 as a whole; each PR seed says which part it delivers.
 
@@ -82,11 +84,11 @@ Version spike
 17. As the developer, I want a spike on a branch that never merges, so that failed version attempts never reach the main line.
 18. As the developer, I want the spike to prove Spark writing one Iceberg table through Polaris onto RustFS with vended credentials, and Trino reading it, so that P1 starts on a matrix known to work.
 19. As the developer, I want the spike to try Spark 4.1 first and fall back to 3.5 only with a written reason, so that the repo uses current Spark if it works.
-20. As the developer, I want the spike's result to be a pinned versions file plus a short note of what failed along the way, so that the decision and its evidence land together.
+20. As the developer, I want the spike's result to be pinned image and jar versions plus a short note of what failed along the way, so that the decision and its evidence land together.
 
 Images
 
-21. As the developer, I want one versions file listing every image by tag and digest plus the Iceberg jar versions, so that versions live in one place.
+21. As the developer, I want each component leaf to pin its own images by tag and digest, and the Iceberg jar versions in the leaf that uses them, so that each leaf owns its versions like the repo it stands for.
 22. As the developer, I want Compose to read image names from that file through a generated env file, so that local runs and CI pull the same digests.
 23. As the developer, I want a mirror job to copy every pinned image, all architectures, to public GHCR, so that a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 24. As the developer, I want the mirror to pull only digests not yet on GHCR, anonymously, so that it stays under Docker Hub's limit without any secret.
@@ -158,7 +160,7 @@ Dependency health and secrets
 Repo
 
 - Repo `wislertt/e2e-data-platform-in-a-box`, public, tracker in `.tracker/` (bakefile's local markdown tracker).
-- PR order: see "PRs" above. Each PR pins only the images its own components start; the mirror and Renovate come once there are images worth keeping current.
+- PR order: see "PRs" above. A walking skeleton (PR 16) runs the chain end to end on the object store alone and deploys it; deploys (10), state (11) and the daily schedule (15) build on it, so CI and CD are complete before the components that later fill the stubs in. The P0 milestone (17) comes last. Each PR pins only the images its own components start; the mirror and Renovate come once there are images worth keeping current.
 - One leaf, one repo: each Python leaf has its own `pyproject.toml`; the root links them with `[tool.uv.sources]` path sources (`editable = true`), no uv workspace. A component's leaf folder holds its sub bakebook, its Compose service and its tests.
 - CI follows one pattern: only `ci.yml` (pull requests) and `cd.yml` (push to `main`, dispatch, schedules) start work, plus `semantic-pull-request.yml` and `security.yml`; every other workflow is `workflow_call` only. CI cancels a superseded run; CD never cancels.
 - Branch model: `main` holds milestones only. `develop` branches from `main`; features branch from `develop` and squash-merge into it. At the P0 cut line, `develop` squash-merges into `main` (first real release `v0.1.0`), is deleted and recreated from `main`.
@@ -173,12 +175,12 @@ Repo
 Version spike
 
 - On `backup/prototype/version-matrix`, never merged. Spark 4.1.4 with Iceberg 1.12.0's 4.1 runtime first, else Spark 3.5.10 with the 3.5 runtime. Polaris 1.9.1 with its Postgres metastore, RustFS, Trino 484 with the REST catalog, OAuth2 and vended credentials.
-- Output: the versions file (images by digest, Iceberg jars) and a note of what failed. Flink is not in the spike; it is checked at P2 start.
+- Output: the pinned versions (images by digest, Iceberg jars) and a note of what failed. Flink is not in the spike; it is checked at P2 start.
 
 Images
 
-- One versions file is the single source; Renovate updates it through a custom regex manager. Compose reads image names from a `bake`-generated env file.
-- Mirror job: `crane copy` of all architectures to public GHCR, only for digests missing there, pulling from Docker Hub anonymously; runs on changes to the versions file and weekly. It makes the GHCR packages public.
+- Each component leaf's pin file is the source for its images; Renovate updates every pin file through one custom regex manager. Each leaf's `up` writes the Compose env file from its own pin file.
+- Mirror job: `crane copy` of all architectures to public GHCR, only for digests missing there, pulling from Docker Hub anonymously; runs on changes to any leaf's pin file and weekly. It makes the GHCR packages public.
 - Debezium images come from `quay.io` when they arrive in P2.
 
 Platform core
@@ -208,7 +210,7 @@ Measurement
 Dependency health and secrets
 
 - Renovate: digests in batched weekly PRs, the runner label through its `github-runners` datasource, `abandonments:recommended` on.
-- Weekly archived-repo check over the upstream repos behind the versions file, opening a `.tracker/` issue per finding.
+- Weekly archived-repo check over the upstream repos behind every leaf's pin file, opening a `.tracker/` issue per finding.
 - No secrets in P0. One file lists every future secret by name and purpose (optional Docker Hub token, Claude key in P4), read as environment variables: the seam for bakefile's backlog item "Secrets from one source: Bitwarden".
 
 ## Testing Decisions

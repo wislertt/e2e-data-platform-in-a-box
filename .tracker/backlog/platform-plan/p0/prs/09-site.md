@@ -4,17 +4,17 @@ Status: needs-triage
 
 Blocked by: 08
 
-**Goal:** Stage 5 as a stub: the public site built from the data, locally.
+**Goal:** Stage 5 in full: the walking skeleton's page (PR 16) becomes the ADR 0008 site, exported through Trino.
 
 **Demo:** `bake e2e` runs stage 2 then stage 5; the built site shows the row count and the last logical date.
 
 **Includes:**
 
-- Export `raw.hello` as `exp__hello.parquet` into the `exp` bucket.
-- The Astro site (DuckDB-WASM, Observable Plot) per ADR 0008, with a base path so one build serves at the root, `/d/` and `/n/`.
-- Node added to the versions file.
+- The export of `raw.hello` as `exp__hello.parquet` reads through Trino instead of the Parquet file.
+- DuckDB-WASM and Observable Plot on the Astro page per ADR 0008, with a base path so one build serves at the root, `/d/` and `/n/`.
+- Node pinned in its leaf's pin file.
 
-**Leaves out:** publishing to `gh-pages` (PR 10).
+**Leaves out:** publishing `n` and `p` (PR 10); `d` publishes since PR 16.
 
 **Acceptance:**
 

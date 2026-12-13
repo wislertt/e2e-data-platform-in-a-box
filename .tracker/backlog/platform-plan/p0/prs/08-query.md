@@ -12,7 +12,7 @@ Blocked by: 07
 
 - Trino in the batch stage's profile, on the REST catalog with OAuth2 and vended credentials.
 - The read-back check at the end of the stage.
-- Trino added to the versions file.
+- Trino pinned in its leaf's pin file.
 
 **Leaves out:** dbt (P1).
 

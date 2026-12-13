@@ -10,16 +10,16 @@ Blocked by: 03
 
 **Includes:**
 
-- The mirror workflow: `crane copy` of each pinned image, all architectures, to public GHCR, only for missing digests, pulling anonymously.
+- The mirror workflow: collects the pins from every component leaf's pin file, then `crane copy` of each pinned image, all architectures, to public GHCR, only for missing digests, pulling anonymously.
 - Every other job pulls from GHCR with `GITHUB_TOKEN`.
-- Renovate: digests in batched weekly PRs (custom regex manager for the versions file), the runner label, `abandonments:recommended`.
+- Renovate: the config (`.github/renovate.json5`, digests in batched weekly PRs over every leaf's pin file, the runner label, `abandonments:recommended`) landed in PR 03; this PR checks it opens a bump PR once the Renovate app runs on the repo.
 - A weekly archived-repo check in `bakelib_next` that opens a `.tracker/` issue per archived upstream repo.
 
 **Acceptance:**
 
 - [ ] The mirror runs from `ci.yml` and `cd.yml`; a run with nothing new copies nothing.
 - [ ] Mirrored packages are public: an anonymous pull from GHCR works.
-- [ ] Renovate opens a digest bump PR for the versions file, and the mirror runs on it.
+- [ ] Renovate opens a digest bump PR for a leaf's pin file, and the mirror runs on it.
 - [ ] The Dependency Dashboard lists abandoned packages.
 - [ ] The archived-repo check is generic, tested against a fake `gh`, and opens one issue per finding without duplicates on reruns.
 
