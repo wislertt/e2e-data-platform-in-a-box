@@ -35,3 +35,4 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 - `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.
 - `docs/adr/`: the decisions that are hard to reverse, with their reasons.
 - `GLOSSARY.md`: the domain terms.
+- `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.

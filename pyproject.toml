@@ -8,7 +8,8 @@ classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.15"
 dependencies = [
   "bakefile[lib]>=0.0.105",
-  "bakelib-next"
+  "bakelib-next",
+  "object-store"
 ]
 
 [dependency-groups]
@@ -21,8 +22,8 @@ dev = [
 ]
 
 [tool.deptry]
-# bakelib_next is its own leaf and declares its own dependencies
-extend_exclude = ["bakelib_next"]
+# each leaf is its own project and declares its own dependencies
+extend_exclude = ["bakelib_next", "undercurrents"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
@@ -31,8 +32,13 @@ bakelib-next = ["bakelib_next"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 
+[tool.ty.src]
+# each leaf type-checks against its own environment through `bake foreach lint`
+exclude = ["undercurrents"]
+
 [tool.uv]
 package = false
 
 [tool.uv.sources]
 bakelib-next = { path = "bakelib_next", editable = true }
+object-store = { path = "undercurrents/platform/object-store", editable = true }

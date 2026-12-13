@@ -1,4 +1,10 @@
+[env]
+# `bake up` writes this file, so `aws` inside the repo reaches the local object store
+AWS_CONFIG_FILE = "{{config_root}}/.aws/config"
+AWS_SHARED_CREDENTIALS_FILE = "{{config_root}}/.aws/config"
+
 [tools]
+aws-cli = "latest"
 jactionlint = "latest"
 lychee = "latest"
 "npm:actions-up" = "latest"
