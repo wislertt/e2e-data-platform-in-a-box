@@ -1,6 +1,6 @@
 # 03: `bake e2e 5-site` builds the page, and `bake e2e` runs the chain
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 02
 
@@ -8,12 +8,12 @@ Blocked by: 02
 
 **Acceptance:**
 
-- [ ] `bake e2e --logical-date 2026-01-01` then `--logical-date 2026-01-02` builds a page showing count 2 and last logical date 2026-01-02.
-- [ ] `bake e2e 5-site --logical-date D` runs the export and build alone.
-- [ ] The page is built under `/d/` for `d`; the base path per environment is tested.
-- [ ] The export test puts rows in `raw` and finds one `exp__hello.parquet` with the same rows.
-- [ ] The built site lands in a gitignored folder per Compose project, so two worktrees do not overwrite each other.
-- [ ] No Node in mise; the Node image digest is pinned in the site leaf's pin file only.
-- [ ] The leaf has lint and test commands in its own toolchain, reached by `bake foreach lint` and `bake foreach test`.
-- [ ] The architecture's "Layout", "bake" and "Running end to end" describe the site leaf and the full chain as built.
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass.
+- [x] `bake e2e --logical-date 2026-01-01` then `--logical-date 2026-01-02` builds a page showing count 2 and last logical date 2026-01-02.
+- [x] `bake e2e 5-site --logical-date D` runs the export and build alone.
+- [x] The page is built under `/d/` for `d`; the base path per environment is tested.
+- [x] The export test puts rows in `raw` and finds one `exp__hello.parquet` with the same rows.
+- [x] The built site lands in a gitignored folder per Compose project, so two worktrees do not overwrite each other.
+- [x] No Node in mise; the Node image digest is pinned in the site leaf's pin file only.
+- [x] The leaf has lint and test commands in its own toolchain, reached by `bake foreach lint` and `bake foreach test`.
+- [x] The architecture's "Layout", "bake" and "Running end to end" describe the site leaf and the full chain as built.
+- [x] `bake lint`, `bake test` and `bake foreach test` pass.
