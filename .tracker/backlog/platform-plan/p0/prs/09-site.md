@@ -6,7 +6,7 @@ Blocked by: 08
 
 **Goal:** Stage 5 as a stub: the public site built from the data, locally.
 
-**Demo:** `bake e2e` runs stage 2 then stage 5; the built site shows the row count and the last business day.
+**Demo:** `bake e2e` runs stage 2 then stage 5; the built site shows the row count and the last logical date.
 
 **Includes:**
 
@@ -18,7 +18,7 @@ Blocked by: 08
 
 **Acceptance:**
 
-- [ ] Two runs for consecutive business days show row count 1, then 2, and the right last business day.
+- [ ] Two runs for consecutive logical dates show row count 1, then 2, and the right last logical date.
 - [ ] The same build serves at the root, `/d/` and `/n/`.
 
 **To grill:**

@@ -4,13 +4,13 @@ Status: needs-triage
 
 Blocked by: 06
 
-**Goal:** Stage 2 as a stub, write half: Spark appends one row for a business day.
+**Goal:** Stage 2 as a stub, write half: Spark appends one row for a logical date.
 
-**Demo:** `bake e2e --stage batch` for a business day leaves that day's row in `raw.hello`.
+**Demo:** `bake e2e --stage batch` for a logical date leaves that day's row in `raw.hello`.
 
 **Includes:**
 
-- The batch stage's Compose profile on the core, and its `bake e2e` entry point taking the business day as input.
+- The batch stage's Compose profile on the core, and its `bake e2e` entry point taking the logical date as input (`--logical-date`).
 - A PySpark job appending one row to `raw.hello`, through Polaris with vended credentials.
 - Spark and the Iceberg jars added to the versions file.
 
@@ -18,9 +18,9 @@ Blocked by: 06
 
 **Acceptance:**
 
-- [ ] The business day is an input; nothing reads the wall clock.
-- [ ] Each row carries `_business_date`, `_loaded_at` (UTC) and `_source`.
-- [ ] A rerun of a loaded business day keeps the day's row and its original `_loaded_at`.
+- [ ] The logical date is an input; nothing reads the wall clock.
+- [ ] Each row carries `_logical_date`, `_loaded_at` (UTC) and `_source`.
+- [ ] A rerun of a loaded logical date keeps the day's row and its original `_loaded_at`.
 
 **To grill:**
 

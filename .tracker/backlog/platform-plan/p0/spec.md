@@ -2,7 +2,7 @@
 
 Status: needs-triage
 
-Source of every decision: the plan in `../notes.md`, sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets", "State between runs", "Phases" (P0) and "Facts to check at phase start". The ADRs on `p0-foundations` hold the reasons. PR 02 brings these docs into `docs/`.
+Source of every decision: `docs/reference/architecture.md`, with the reasons in `docs/adr/`, and the roadmap in `../notes.md` ("Phases" and "Facts to check at phase start"). PR 02 brought these docs into the repo.
 
 A first pass built all of P0 in one branch, `p0-foundations`, kept on GitHub as the reference. It was too big to review, so P0 restarts from `develop` in small PRs, porting and trimming files from that branch rather than rewriting them.
 
@@ -32,7 +32,7 @@ The user stories and decisions below describe P0 as a whole; each PR seed says w
 
 ## Problem Statement
 
-I want a public portfolio repo that runs a full batch and streaming data platform for payments in local Docker and in free GitHub Actions. Before any pipeline is worth building, I need the ground under it: a repo that is set up the way I work, a platform skeleton whose versions are proven to work together, a staged run that carries state between business days, deploys to `d`, `n` and `p`, and a memory budget that is measured instead of guessed.
+I want a public portfolio repo that runs a full batch and streaming data platform for payments in local Docker and in free GitHub Actions. Before any pipeline is worth building, I need the ground under it: a repo that is set up the way I work, a platform skeleton whose versions are proven to work together, a staged run that carries state from one logical date to the next, deploys to `d`, `n` and `p`, and a memory budget that is measured instead of guessed.
 
 Today none of that exists. The tools I planned around have already moved under me (MinIO's community image is gone, Debezium left Docker Hub, `ubuntu-latest` changed its Docker), so I also need the platform to survive a dead component without a rewrite. If P0 is shaky, every later phase inherits the problem: versions that do not fit, stages that do not fit a runner, state that is lost or corrupted, and a public site that shows nothing.
 
@@ -43,7 +43,7 @@ P0 delivers a working, deployed skeleton with a tiny but real data flow through 
 - The repo starts from bakefile's conventions: Steering files, the local `.tracker/`, lint, a CI that passes, and the plan split into the repo's own docs (README, architecture, ADRs, glossary), with `../notes.md` as the roadmap.
 - A throwaway spike (done, on `prototype/version-matrix`) proved one version matrix: Spark writes an Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its only output on the main line is the pinned versions, added image by image as each component lands.
 - The platform core comes up from one command: the object store, Polaris with its Postgres, Terraform `core`, and the setup steps for store users and Polaris catalog, namespaces, principals and grants.
-- A stub chain of two stages runs one business day: stage 2 appends one row to `raw.hello`, stage 5 builds a site page showing the row count and the last business day. Run it on two business days and the page shows two rows.
+- A stub chain of two stages runs one logical date: stage 2 appends one row to `raw.hello`, stage 5 builds a site page showing the row count and the last logical date. Run it on two logical dates and the page shows two rows.
 - The same staged run works locally and in CI, deploys to `d`, `n` and `p` through PR labels and milestone pushes, and `p` keeps its state across days as a protected release asset.
 - The object store is swappable: RustFS is the primary, SeaweedFS the tested backup, both checked by one conformance suite.
 - Every stage's Compose profile is measured against the 8 GB budget, so a stage that will not fit a runner is known now, before work goes into it.
@@ -58,7 +58,7 @@ Repo and ways of working
 2. As the developer, I want P0 delivered in small PRs, each adding about one component and ending with a demo, the first holding only repo boilerplate (bakefile root bakebook, Factories, lint, pre-commit, a passing CI, a stub README), so that I can review every PR in one sitting.
 3. As the developer, I want bakefile's Factories to write the Steering files and the `.tracker/` layout, so that agents working in this repo follow the same conventions as my other repos.
 4. As the developer, I want the plan split into the README, an architecture reference, ADRs 0001 to 0008 and a glossary in the second PR, with the backlog notes kept as the roadmap, so that specs and tickets point at repo docs instead of a wiki file.
-5. As an agent working in the repo, I want the glossary to hold the domain terms (business day, payment, data product, sensitive data boundary and the rest), so that I use the project's words in code, tickets and docs.
+5. As an agent working in the repo, I want the glossary to hold the domain terms (logical date, payment, data product, sensitive data boundary and the rest), so that I use the project's words in code, tickets and docs.
 6. As the developer, I want `main` to hold only milestones, with feature branches merged into `develop`, so that `main`'s history reads as one commit per phase.
 7. As the developer, I want `develop` deleted and recreated from `main` after each milestone, so that the two branches never need syncing.
 8. As the developer, I want every branch to open a PR straight away, so that CI runs on all work in progress.
@@ -113,12 +113,12 @@ Swappable object store
 39. As the developer, I want the backup store tested weekly and on PRs that touch the platform, so that it is ready when needed without doubling every run.
 40. As the developer, I want any backup gap (for example SeaweedFS without working STS) recorded in the README, so that the migration cost is known before a migration.
 
-Stub chain and business days
+Stub chain and logical dates
 
-41. As the developer, I want stage 2 as a stub that appends one row for the business day to `raw.hello` with Spark and reads it back with Trino, so that the chain exercises the real write and read paths.
-42. As the developer, I want stage 5 as a stub that builds a site page with the row count and the last business day, so that the site proves the data flowed through.
-43. As the developer, I want each run to take the business day as input, never the wall clock, so that a run is reproducible.
-44. As the developer, I want re-running the same business day to leave one row for that day, so that loads are idempotent.
+41. As the developer, I want stage 2 as a stub that appends one row for the logical date to `raw.hello` with Spark and reads it back with Trino, so that the chain exercises the real write and read paths.
+42. As the developer, I want stage 5 as a stub that builds a site page with the row count and the last logical date, so that the site proves the data flowed through.
+43. As the developer, I want each run to take the logical date as input, never the wall clock, so that a run is reproducible.
+44. As the developer, I want re-running the same logical date to leave one row for that day, so that loads are idempotent.
 45. As the developer, I want `bake` to run the stub jobs directly, without Airflow, so that P0 does not carry an orchestrator with nothing to schedule.
 46. As the developer, I want each stage as one Compose profile and one `bake e2e` stage entry point, so that a stage starts, does its work, writes to shared storage and stops.
 
@@ -126,7 +126,7 @@ State
 
 47. As the developer, I want the state (the object store's volume and Polaris's Postgres) carried between stages, locally and in CI, so that stage 5 sees what stage 2 wrote.
 48. As the developer, I want a state store with a local backend and a GitHub release backend, with push, pull and reset commands, so that the same state flow works with and without GitHub.
-49. As the developer, I want `p` to restore its state, add the business day and push the state back, so that `p` grows one business day per run.
+49. As the developer, I want `p` to restore its state, add the logical date and push the state back, so that `p` grows one logical date per run.
 50. As the developer, I want `p` to always keep its last 3 state assets and a rollback command, so that a bad run never forces a rebuild from the seed.
 51. As the developer, I want `d` and `n` to start from the seed on every deploy in P0, so that they need no state until the replicator arrives in P1.
 52. As the developer, I want a run with no state to rebuild from the seed, so that a fresh clone or a reset always works.
@@ -135,9 +135,9 @@ Environments and deploys
 
 53. As the developer, I want a `deploy-d`, `deploy-n` or `deploy-p` label on a PR to deploy that PR's code to the environment and hold the zerv env lock until the PR closes or loses the label, so that environments are never deployed by two PRs at once.
 54. As the developer, I want a push to `main` to deploy `d`, `n` and `p`, so that every milestone reaches all environments.
-55. As the developer, I want the daily schedule to run `p`'s next business day on `main`'s code from the P0 milestone on, so that the public site advances every business day.
+55. As the developer, I want the daily schedule to run `p`'s next logical date on `main`'s code from the P0 milestone on, so that the public site advances every day.
 56. As a site visitor, I want `p` at the site root and `d` and `n` under `/d/` and `/n/`, so that I can see each environment's state.
-57. As a site visitor, I want the page to show the row count and the last business day, so that I can see the platform runs daily.
+57. As a site visitor, I want the page to show the row count and the last logical date, so that I can see the platform runs daily.
 
 Measurement
 
@@ -191,15 +191,15 @@ Platform core
 
 Stub chain
 
-- Stage 2 stub: a Spark job appends one row per business day to `raw.hello` (with `_business_date`, `_loaded_at`, `_source`), idempotent for a re-run of the same day; Trino reads the table back and the stage fails if the read disagrees.
-- Stage 5 stub: an Astro page (ADR 0008) built from an export of `raw.hello` (row count, last business day), exported as `exp` data and deployed to Pages.
-- The business day is passed in. A missed day is caught up one day at a time on the next run.
+- Stage 2 stub: a Spark job appends one row per logical date to `raw.hello` (with `_logical_date`, `_loaded_at`, `_source`), idempotent for a re-run of the same day; Trino reads the table back and the stage fails if the read disagrees.
+- Stage 5 stub: an Astro page (ADR 0008) built from an export of `raw.hello` (row count, last logical date), exported as `exp` data and deployed to Pages.
+- The logical date is passed in. A missed day is caught up one day at a time on the next run.
 
 State and deploys
 
 - State is the object store's volume and Polaris's Postgres; services are stopped before their volumes are copied. In CI each stage is one job; the volumes travel between jobs as an Actions artifact.
 - State store backends `local` (default) and `github-release` (chosen by an env var); commands push, pull, reset and rollback. `p` keeps its last 3 assets in one `state` release.
-- `d` and `n` start from the seed; `p` restores, runs the business day and pushes. Deploy triggers: PR labels with zerv env locks (pattern from my zerv shared workflows), push to `main` for all three, daily schedule for `p` on `main`'s code from the milestone on, weekly schedule for the compat run, dependency check and mirror catch-up.
+- `d` and `n` start from the seed; `p` restores, runs the logical date and pushes. Deploy triggers: PR labels with zerv env locks (pattern from my zerv shared workflows), push to `main` for all three, daily schedule for `p` on `main`'s code from the milestone on, weekly schedule for the compat run, dependency check and mirror catch-up.
 
 Measurement
 
@@ -214,7 +214,7 @@ Dependency health and secrets
 ## Testing Decisions
 
 - A good test drives behaviour from the outside, through the same command a developer or CI runs, and asserts on what a user can observe: table contents read back through Trino, the built site, the measurement file, the state assets. It never asserts on internal calls, file layouts inside Iceberg, or snapshot IDs.
-- Seam 1, the staged run (the main acceptance test): `bake e2e` for an environment runs the stub chain for two consecutive business days; the test reads the built site and `raw.hello` through Trino and asserts row count 1 then 2, the right last business day, and one row after re-running the same day. It runs locally and in CI, where the second day starts from the first day's state artifact.
+- Seam 1, the staged run (the main acceptance test): `bake e2e` for an environment runs the stub chain for two consecutive logical dates; the test reads the built site and `raw.hello` through Trino and asserts row count 1 then 2, the right last logical date, and one row after re-running the same day. It runs locally and in CI, where the second day starts from the first day's state artifact.
 - Seam 2, store conformance: one suite, parameterised by the store setting, covering buckets, conditional writes (a second conditional PUT is refused), STS credentials scoped to one location, a Polaris write and read, and two concurrent Terraform operations blocking each other. RustFS must pass; SeaweedFS results are recorded, and its known gaps are expected failures documented in the README.
 - Seam 3, measurement: `bake measure` on each stage profile produces a valid JSON file and fails the job when the peak exceeds the budget (tested once with a deliberately low budget).
 - Unit tests through their `bake` commands: the `bakelib_next` settings task and archived-repo check run with a dry run against a fake `gh`; state push, pull, reset and rollback against the local backend, including keeping only the last 3 assets.
