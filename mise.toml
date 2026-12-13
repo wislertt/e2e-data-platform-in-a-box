@@ -1,5 +1,6 @@
 [tools]
 jactionlint = "latest"
+lychee = "latest"
 "npm:actions-up" = "latest"
 "npm:oxfmt" = "latest"
 "pipx:bakefile" = { version = "latest", extras = "locked" }
