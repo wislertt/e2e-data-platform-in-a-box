@@ -1,4 +1,5 @@
 import configparser
+import json
 import os
 import shutil
 import tempfile
@@ -13,10 +14,7 @@ from bake import Bakebook, command, console, spawn_env
 LEAF = Path(__file__).parent
 OBJECT_STORE_LEAF = LEAF.parents[1] / "undercurrents" / "platform" / "object-store"
 PIN_FILE = LEAF / "images.yaml"
-BUILD_DIR = LEAF / "build"
 NPM_CACHE = LEAF / ".npm-cache"
-# the object store's S3 address inside its Compose network
-TEST_S3_ENDPOINT = "http://store:9000"
 COPIED_SOURCE = (
     "mkdir /tmp/site && tar -C /src"
     " --exclude=./node_modules --exclude=./build --exclude=./dist"
@@ -24,11 +22,11 @@ COPIED_SOURCE = (
     " && cd /tmp/site && npm ci --ignore-scripts --prefer-offline"
 )
 
-ComposeProjectOption = Annotated[
-    str, typer.Option(help="The Compose project whose network holds the object store")
+NetworkOption = Annotated[
+    str, typer.Option(help="The Docker network the object store runs on")
 ]
 S3EndpointOption = Annotated[
-    str, typer.Option(help="The store's S3 endpoint URL inside the Compose network")
+    str, typer.Option(help="The store's S3 endpoint URL on that network")
 ]
 ExpBucketOption = Annotated[str, typer.Option(help="The exp bucket's full name")]
 
@@ -37,11 +35,6 @@ def node_image(registry: str) -> str:
     """The pinned Node image under `registry`; an empty registry gives the upstream ref."""
     ref = yaml.safe_load(PIN_FILE.read_text())["images"]["node"]
     return f"{registry}/{ref}" if registry else ref
-
-
-def site_dir(compose_project: str) -> Path:
-    """Where `build` puts the site, one folder per Compose project so two worktrees never share one."""
-    return BUILD_DIR / compose_project
 
 
 def store_keys(aws_config: Path) -> dict[str, str]:
@@ -65,7 +58,7 @@ class SiteBakebook(Bakebook):
         self,
         script: str,
         env: dict[str, str],
-        compose_project: str | None = None,
+        network: str | None = None,
         out: Path | None = None,
     ) -> None:
         """Run an npm script in the pinned Node image, on a copy of the leaf installed with `npm ci`."""
@@ -75,21 +68,24 @@ class SiteBakebook(Bakebook):
         if out is not None:
             mounts += ["-v", f"{out}:/out"]
             shell += " && cp -R dist/. /out/"
-        network = ["--network", f"{compose_project}_default"] if compose_project else []
+        network_args = ["--network", network] if network else []
         # the user's own ids, so the npm cache and the built site stay the user's files
         user = ["--user", f"{os.getuid()}:{os.getgid()}"]
         names = [arg for name in env for arg in ("-e", name)]
         self.ctx.run(
-            ["docker", "run", "--rm", "--init", *user, *network, *mounts]
+            ["docker", "run", "--rm", "--init", *user, *network_args, *mounts]
             + ["-e", "HOME=/tmp", "-e", "npm_config_cache=/npm-cache", *names]
             + [node_image(self.image_registry), "sh", "-c", shell],
             env=env,
         )
 
     def _keys(self) -> dict[str, str]:
-        aws_config = Path(os.environ.get("AWS_CONFIG_FILE", "~/.aws/config"))
+        aws_config = os.environ.get("AWS_CONFIG_FILE")
+        if not aws_config:
+            console.error("AWS_CONFIG_FILE is not set; run the site through root bake")
+            raise typer.Exit(1)
         try:
-            return store_keys(aws_config.expanduser())
+            return store_keys(Path(aws_config))
         except (FileNotFoundError, KeyError) as error:
             console.error(str(error), markup=False)
             raise typer.Exit(1) from error
@@ -100,7 +96,7 @@ class SiteBakebook(Bakebook):
         raw_bucket: Annotated[str, typer.Option(help="The raw bucket's full name")],
         exp_bucket: ExpBucketOption,
         s3_endpoint: S3EndpointOption,
-        compose_project: ComposeProjectOption,
+        network: NetworkOption,
     ) -> None:
         """Write every hello row in the raw bucket to `exp__hello.parquet` in the exp bucket, with DuckDB."""
         env = {
@@ -109,17 +105,17 @@ class SiteBakebook(Bakebook):
             "RAW_BUCKET": raw_bucket,
             "EXP_BUCKET": exp_bucket,
         }
-        self._node("export", env, compose_project=compose_project)
+        self._node("export", env, network=network)
 
     @command()
     def build(
         self,
         exp_bucket: ExpBucketOption,
         s3_endpoint: S3EndpointOption,
-        compose_project: ComposeProjectOption,
+        network: NetworkOption,
+        out: Annotated[Path, typer.Option(help="The folder to build the site into")],
     ) -> None:
-        """Build the page from the export under ENV's base path, into `build/<compose project>/`."""
-        out = site_dir(compose_project)
+        """Build the page from the export under ENV's base path, into `--out`, replacing what is there."""
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
         env = {
@@ -129,7 +125,7 @@ class SiteBakebook(Bakebook):
             "ENV": self.env,
             "ASTRO_TELEMETRY_DISABLED": "1",
         }
-        self._node("build", env, compose_project=compose_project, out=out)
+        self._node("build", env, network=network, out=out)
         console.echo(f"built the site in {out}", highlight=False)
 
     @command()
@@ -149,8 +145,15 @@ class SiteBakebook(Bakebook):
         store = ["bake", "-C", str(OBJECT_STORE_LEAF)]
         try:
             self.ctx.run([*store, "up"], env=store_env)
-            env = {**store_keys(aws_config), "S3_ENDPOINT": TEST_S3_ENDPOINT}
-            self._node("test", env, compose_project=project)
+            listed = self.ctx.run(
+                [*store, "network"], env=store_env, capture_output=True
+            )
+            store_network = json.loads(listed.stdout)
+            env = {
+                **store_keys(aws_config),
+                "S3_ENDPOINT": store_network["s3_endpoint"],
+            }
+            self._node("test", env, network=store_network["network"])
         finally:
             self.ctx.run([*store, "down", "--volumes"], env=store_env)
             shutil.rmtree(aws_config.parent, ignore_errors=True)

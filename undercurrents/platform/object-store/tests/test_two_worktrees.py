@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from helpers import LEAF, bake_ok, s3_client, store_under_test
+from helpers import LEAF, bake_ok, store_under_test
 
 from object_store import (
     Compose,
@@ -18,6 +18,7 @@ from object_store import (
     project_name,
     worktree_root,
 )
+from object_store.buckets import s3_client
 
 BUCKET = "raw-worktree"
 
@@ -31,7 +32,7 @@ class Worktree:
         bake_ok(*args, cwd=self.root)
 
     def s3(self) -> Any:
-        return s3_client(self.compose)
+        return s3_client(self.compose.store, self.compose.s3_address())
 
 
 def git(*args: str) -> None:

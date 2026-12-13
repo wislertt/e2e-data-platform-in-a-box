@@ -16,7 +16,7 @@ jobs:
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 15
         permissions:
-            contents: write # push the gh-pages branch
+            contents: write
         env:
             ENV: d
         steps:

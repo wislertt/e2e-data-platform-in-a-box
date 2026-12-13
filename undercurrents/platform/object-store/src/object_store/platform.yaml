@@ -1,4 +1,4 @@
-# The business unit and bucket suffix in every resource name, and the platform's buckets; Terraform core reads this file from PR 04.
+# The business unit and bucket suffix in every resource name, and the platform's buckets.
 business_unit:
     code: pay
     name: payments

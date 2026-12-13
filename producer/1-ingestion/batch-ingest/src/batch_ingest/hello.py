@@ -7,7 +7,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from botocore.config import Config
 
-# TODO: PR 07 replaces this stub with a Spark job writing raw.hello
+# TODO(P0 PR 07): replace this stub with a Spark job writing raw.hello
 SOURCE = "batch-ingest.hello-stub"
 SCHEMA = pa.schema(
     [

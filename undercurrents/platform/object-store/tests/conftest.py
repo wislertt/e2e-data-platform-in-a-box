@@ -6,12 +6,12 @@ from helpers import (
     PROJECT,
     StoreRun,
     bake_in_project,
-    s3_client,
     services,
     store_under_test,
 )
 
 from object_store import Compose
+from object_store.buckets import s3_client
 from object_store.naming import platform_buckets
 
 
@@ -19,7 +19,8 @@ from object_store.naming import platform_buckets
 def store_run() -> Iterator[StoreRun]:
     try:
         bake_in_project("up")
-        s3 = s3_client(Compose(PROJECT, store_under_test()))
+        compose = Compose(PROJECT, store_under_test())
+        s3 = s3_client(compose.store, compose.s3_address())
         s3.create_bucket(Bucket=MARKER_BUCKET)
         s3.put_object(Bucket=MARKER_BUCKET, Key="marker", Body=b"kept")
         for bucket in platform_buckets("d"):

@@ -2,9 +2,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from bakelib_next.pages import BranchMovedError, publish
-
-BRANCH = "gh-pages"
+from bakelib_next.pages import ATTEMPTS, BRANCH, BranchMovedError, publish
 
 
 def git(repo: Path, *args: str) -> str:
@@ -150,9 +148,9 @@ def test_a_branch_moved_between_fetch_and_push_is_retried_and_keeps_both_deploys
 def test_a_branch_moved_on_every_attempt_fails_and_keeps_the_other_deploy(
     tmp_path: Path, repo: Path, remote: Path
 ) -> None:
-    move_branch_before_push(tmp_path, repo, remote, times=3)
+    move_branch_before_push(tmp_path, repo, remote, times=ATTEMPTS)
 
     with pytest.raises(BranchMovedError):
-        publish(repo, site(tmp_path, "d", {"index.html": "d1"}), folder="d", attempts=3)
+        publish(repo, site(tmp_path, "d", {"index.html": "d1"}), folder="d")
 
     assert pages_files(remote) == {"n/index.html": "n1"}

@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import typer
@@ -6,11 +7,13 @@ from bakelib import PythonSpace
 
 from object_store import (
     DEFAULT_OBJECT_STORE,
+    IN_NETWORK_S3_ENDPOINT,
     Compose,
     Env,
     aws_config_path,
     current_project,
     get_store,
+    project_network,
     write_aws_config,
 )
 from object_store.buckets import create_buckets, s3_client
@@ -48,7 +51,7 @@ class ObjectStoreBakebook(PythonSpace):
             compose.store,
             s3_address,
         )
-        # TODO: Terraform core creates the buckets from PR 04, from the same platform.yaml
+        # TODO(P0 PR 04): Terraform core creates the buckets, from the same platform.yaml
         created = create_buckets(
             s3_client(compose.store, s3_address), platform_buckets(self.env)
         )
@@ -67,6 +70,16 @@ class ObjectStoreBakebook(PythonSpace):
         console.echo(
             f"user {compose.store.root_user}, password {compose.store.root_secret}"
         )
+
+    @command()
+    def network(self) -> None:
+        """Print, as JSON, the Docker network the object store runs on and its S3 endpoint on that network."""
+        project = self._compose().project
+        printed = {
+            "network": project_network(project),
+            "s3_endpoint": IN_NETWORK_S3_ENDPOINT,
+        }
+        console.echo(json.dumps(printed), highlight=False)
 
     @command()
     def down(self, volumes: bool = False) -> None:

@@ -1,4 +1,3 @@
-import subprocess
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
@@ -36,15 +35,17 @@ from bakelib.spaces.github_actions import ZERV_FLOW
 from bakelib_next.pages import publish
 from object_store import (
     DEFAULT_OBJECT_STORE,
+    IN_NETWORK_S3_ENDPOINT,
     Compose,
     Env,
     aws_config_path,
     current_project,
     get_store,
     project_down_command,
+    project_network,
+    store_running,
 )
 from object_store.naming import Bucket, bucket_name, load_platform_config
-from object_store.store import S3_CONTAINER_PORT, S3_SERVICE
 
 from bakelib_next import GlossaryLayoutFactory
 
@@ -81,15 +82,9 @@ def core_started_if_down(
         down()
 
 
-def core_running(project: str) -> bool:
-    result = subprocess.run(
-        ["docker", "compose", "--project-name", project, "ps"]
-        + ["--status", "running", "--services"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return S3_SERVICE in result.stdout.split()
+def built_site_dir(project: str) -> Path:
+    """Where `5-site` builds the page, one folder per Compose project so two worktrees never share one."""
+    return Path(__file__).parent / SITE_LEAF / "build" / project
 
 
 class RootBakebook(
@@ -147,23 +142,22 @@ class RootBakebook(
             raise typer.Exit(1) from error
         project = self._project()
         with core_started_if_down(
-            core_running(project),
+            store_running(project),
             up=lambda: self.ctx.run(["bake", "up"]),
             down=lambda: self.down(volumes=False),
         ):
-            for each in stages_to_run(stage):
-                console.echo(f"stage {each.value}", highlight=False)
-                self._run_stage(each, day, loaded_at, project)
+            for current in stages_to_run(stage):
+                console.echo(f"stage {current.value}", highlight=False)
+                self._run_stage(current, day, loaded_at, project)
 
     def _run_stage(
         self, stage: Stage, day: date, loaded_at: datetime, project: str
     ) -> None:
         config = load_platform_config()
-        endpoint = (
-            f"http://{Compose(project, get_store(self.object_store)).s3_address()}"
-        )
+        raw_bucket = bucket_name(self.env, Bucket("raw"), config)
         match stage:
             case Stage.batch:
+                compose = Compose(project, get_store(self.object_store))
                 self._run_leaf(
                     BATCH_INGEST_LEAF,
                     "write-hello",
@@ -172,53 +166,41 @@ class RootBakebook(
                     "--loaded-at",
                     loaded_at.isoformat(),
                     "--raw-bucket",
-                    bucket_name(self.env, Bucket("raw"), config),
+                    raw_bucket,
                     "--s3-endpoint",
-                    endpoint,
+                    f"http://{compose.s3_address()}",
                 )
             case Stage.site:
-                # the site's jobs run in containers, which reach the store over the project's network
-                network_endpoint = f"http://{S3_SERVICE}:{S3_CONTAINER_PORT}"
-                exp_bucket = bucket_name(self.env, Bucket("exp", "site"), config)
-                self._run_leaf(
-                    SITE_LEAF,
-                    "export",
-                    "--raw-bucket",
-                    bucket_name(self.env, Bucket("raw"), config),
+                export_location = [
                     "--exp-bucket",
-                    exp_bucket,
+                    bucket_name(self.env, Bucket("exp", "site"), config),
                     "--s3-endpoint",
-                    network_endpoint,
-                    "--compose-project",
-                    project,
+                    IN_NETWORK_S3_ENDPOINT,
+                    "--network",
+                    project_network(project),
+                ]
+                self._run_leaf(
+                    SITE_LEAF, "export", "--raw-bucket", raw_bucket, *export_location
                 )
                 self._run_leaf(
                     SITE_LEAF,
                     "build",
-                    "--exp-bucket",
-                    exp_bucket,
-                    "--s3-endpoint",
-                    network_endpoint,
-                    "--compose-project",
-                    project,
+                    *export_location,
+                    "--out",
+                    str(built_site_dir(project)),
                 )
 
     @command()
     def publish_site(
         self,
         site: Annotated[Path, typer.Option(help="The built site to publish")],
-        remote: Annotated[
-            str, typer.Option(help="The git remote to push to")
-        ] = "origin",
     ) -> None:
-        """Replace ENV's folder on the remote's gh-pages branch with the built site."""
+        """Replace ENV's folder on origin's gh-pages branch with the built site."""
         if self.env == "p":
             console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
             raise typer.Exit(1)
         try:
-            commit = publish(
-                Path(__file__).parent, site, folder=self.env, remote=remote
-            )
+            commit = publish(Path(__file__).parent, site, folder=self.env)
         except RuntimeError as error:
             console.error(str(error), markup=False)
             raise typer.Exit(1) from error

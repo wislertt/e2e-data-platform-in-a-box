@@ -7,17 +7,21 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from object_store import DEFAULT_OBJECT_STORE, Compose, ObjectStore, get_store
-from object_store.buckets import s3_client as store_s3_client
+from object_store import DEFAULT_OBJECT_STORE, ObjectStore, get_store
 
 LEAF = Path(__file__).parent.parent
 REPO = LEAF.parent.parent.parent
 MARKER_BUCKET = "raw-marker"
-PROJECT = f"dpbox-test-{uuid.uuid4().hex[:6]}"
+
+
+def new_project() -> str:
+    """A Compose project of a test's own, so it never touches the developer's containers."""
+    return f"dpbox-test-{uuid.uuid4().hex[:6]}"
+
+
+PROJECT = new_project()
 # keeps test runs from rewriting the developer's own .aws/config
-LOCAL_AWS_CONFIG = (
-    Path(tempfile.gettempdir()) / f"dpbox-test-aws-{uuid.uuid4().hex[:6]}" / "config"
-)
+LOCAL_AWS_CONFIG = Path(tempfile.gettempdir()) / f"{new_project()}-aws" / "config"
 
 
 @dataclass(frozen=True)
@@ -62,10 +66,6 @@ def store_under_test() -> ObjectStore:
 def bake_in_project(*args: str, env: dict[str, str] | None = None) -> str:
     """Run the leaf's `bake` in the session's own Compose project."""
     return bake_ok(*args, cwd=LEAF, env={"COMPOSE_PROJECT_NAME": PROJECT} | (env or {}))
-
-
-def s3_client(compose: Compose) -> Any:
-    return store_s3_client(compose.store, compose.s3_address())
 
 
 def services(project: str) -> list[dict[str, Any]]:

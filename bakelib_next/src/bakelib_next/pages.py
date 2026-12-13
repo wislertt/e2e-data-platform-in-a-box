@@ -7,6 +7,9 @@ import tarfile
 import tempfile
 from pathlib import Path
 
+REMOTE = "origin"
+BRANCH = "gh-pages"
+ATTEMPTS = 3
 BOT_NAME = "github-actions[bot]"
 BOT_EMAIL = "41898282+github-actions[bot]@users.noreply.github.com"
 BOT = {
@@ -21,26 +24,18 @@ class BranchMovedError(RuntimeError):
     """Another deploy moved the pages branch between fetch and push, on every attempt."""
 
 
-def publish(
-    repo: Path,
-    built: Path,
-    folder: str,
-    *,
-    remote: str = "origin",
-    branch: str = "gh-pages",
-    attempts: int = 3,
-) -> str:
-    """Replace `folder` on the remote's pages branch with `built`, as one new orphan commit; return its sha.
+def publish(repo: Path, built: Path, folder: str) -> str:
+    """Replace `folder` on origin's pages branch with `built`, as one new orphan commit; return its sha.
 
     The push leases the commit it read, so another deploy that moved the branch in between is retried, not lost.
     """
-    for _ in range(attempts):
-        old = _fetch(repo, remote, branch)
-        commit = _commit_with_folder(repo, old, built, folder)
+    for _ in range(ATTEMPTS):
+        read_head = _fetch(repo)
+        commit = _commit_with_folder(repo, read_head, built, folder)
         pushed = subprocess.run(
             ["git", "--git-dir", str(_git_dir(repo)), "push", "--quiet"]
-            + [f"--force-with-lease=refs/heads/{branch}:{old}", remote]
-            + [f"{commit}:refs/heads/{branch}"],
+            + [f"--force-with-lease=refs/heads/{BRANCH}:{read_head}", REMOTE]
+            + [f"{commit}:refs/heads/{BRANCH}"],
             cwd=repo,
             capture_output=True,
             text=True,
@@ -48,19 +43,19 @@ def publish(
         )
         if not pushed.returncode:
             return commit
-        if _remote_head(repo, remote, branch) == old:
-            raise RuntimeError(f"git push of {branch} failed:\n{pushed.stderr}")
+        if _remote_head(repo) == read_head:
+            raise RuntimeError(f"git push of {BRANCH} failed:\n{pushed.stderr}")
     raise BranchMovedError(
-        f"{branch} on {remote} moved during each of {attempts} attempts"
+        f"{BRANCH} on {REMOTE} moved during each of {ATTEMPTS} attempts"
     )
 
 
-def _commit_with_folder(repo: Path, old: str, built: Path, folder: str) -> str:
+def _commit_with_folder(repo: Path, read_head: str, built: Path, folder: str) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         pages = Path(tmp) / "pages"
         pages.mkdir()
-        if old:
-            _extract(repo, old, pages)
+        if read_head:
+            _extract(repo, read_head, pages)
         shutil.rmtree(pages / folder, ignore_errors=True)
         shutil.copytree(built, pages / folder)
         # Astro writes `_astro/`, which Jekyll would drop
@@ -68,16 +63,16 @@ def _commit_with_folder(repo: Path, old: str, built: Path, folder: str) -> str:
         return _orphan_commit(repo, pages, Path(tmp) / "index", folder)
 
 
-def _remote_head(repo: Path, remote: str, branch: str) -> str:
+def _remote_head(repo: Path) -> str:
     """The remote's pages commit, or empty when the branch does not exist yet."""
-    listed = _git(repo, "ls-remote", remote, f"refs/heads/{branch}").split()
+    listed = _git(repo, "ls-remote", REMOTE, f"refs/heads/{BRANCH}").split()
     return listed[0] if listed else ""
 
 
-def _fetch(repo: Path, remote: str, branch: str) -> str:
-    if not _remote_head(repo, remote, branch):
+def _fetch(repo: Path) -> str:
+    if not _remote_head(repo):
         return ""
-    _git(repo, "fetch", "--quiet", "--depth", "1", remote, f"refs/heads/{branch}")
+    _git(repo, "fetch", "--quiet", "--depth", "1", REMOTE, f"refs/heads/{BRANCH}")
     return _git(repo, "rev-parse", "FETCH_HEAD").strip()
 
 
