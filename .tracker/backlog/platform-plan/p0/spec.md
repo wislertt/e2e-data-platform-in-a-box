@@ -10,25 +10,25 @@ A first pass built all of P0 in one branch, `backup/p0-foundations`, kept on Git
 
 One seed per PR in `prs/`. Each adds about one component, pins only the images its own components start, and ends with a demo. Before a PR starts, `/grill-with-docs` on its seed, then `/to-spec` into `.tracker/active/<branch-slug>/`; the spec absorbs the seed and the seed file is deleted (see `docs/agents/issue-tracker.md`). The table stays as the P0 map. Its rows are in build order; a PR's number is its ID, so a PR added later keeps the next free number.
 
-| PR                    | Adds                                                   | Demo                                             | Blocked by         |
-| --------------------- | ------------------------------------------------------ | ------------------------------------------------ | ------------------ |
-| 01 Skeleton (merged)  | bake tooling, CI, tracker, `bakelib_next`              | lint and tests pass in CI                        | none               |
-| 02 Docs               | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01                 |
-| 03 Object store       | RustFS, the component shape, the leaf's pin file       | the object store's tests pass                    | 01                 |
-| 16 Walking skeleton   | stub stages 2 and 5, `bake e2e`, e2e in CI, Pages      | `deploy-d` publishes the page under `/d/`        | 03                 |
-| 10 Deploy             | env set, settings task, locks, one job per stage       | `deploy-d` deploys `d`; `main` deploys all three | 16                 |
-| 11 State store        | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10                 |
-| 15 Daily schedule     | daily `p` run on `main`'s code                         | a dispatch advances `p` and publishes the site   | 11                 |
-| 12 Image upkeep       | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03                 |
-| 04 Terraform core     | buckets, state in the store with locking               | a second `bake up` plans nothing                 | 03                 |
-| 05 Catalog            | Postgres and Polaris, catalog `pay` (static store key) | a table round-trips through Polaris              | 04                 |
-| 06 Scoped credentials | store IAM and STS, Polaris credential vending          | a write outside the table's location is refused  | 05                 |
-| 07 Batch write        | Spark replaces the stage 2 stub writer                 | the day's row is in `raw.hello`                  | 06, 16             |
-| 08 Query              | Trino                                                  | Trino reads the row back                         | 07                 |
-| 09 Site               | export through Trino, DuckDB-WASM and Plot on the site | the site shows row count and last day, locally   | 08                 |
-| 13 Backup store       | SeaweedFS adapter, compat job                          | the same conformance tests run on SeaweedFS      | 08                 |
-| 14 Measure            | `bake measure`, 8 GB budget                            | a report per P0 stage                            | 09                 |
-| 17 P0 milestone       | `develop` squash-merged to `main`, `v0.1.0`            | the real chain deployed to `d`, `n` and `p`      | 09, 12, 13, 14, 15 |
+| PR                       | Adds                                                   | Demo                                             | Blocked by         |
+| ------------------------ | ------------------------------------------------------ | ------------------------------------------------ | ------------------ |
+| 01 Skeleton (merged)     | bake tooling, CI, tracker, `bakelib_next`              | lint and tests pass in CI                        | none               |
+| 02 Docs (merged)         | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01                 |
+| 03 Object store (merged) | RustFS, the component shape, the leaf's pin file       | the object store's tests pass                    | 01                 |
+| 16 Walking skeleton      | stub stages 2 and 5, `bake e2e`, e2e in CI, Pages      | `deploy-d` publishes the page under `/d/`        | 03                 |
+| 10 Deploy                | env set, settings task, locks, one job per stage       | `deploy-d` deploys `d`; `main` deploys all three | 16                 |
+| 11 State store           | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10                 |
+| 15 Daily schedule        | daily `p` run on `main`'s code                         | a dispatch advances `p` and publishes the site   | 11                 |
+| 12 Image upkeep          | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03                 |
+| 04 Terraform core        | buckets, state in the store with locking               | a second `bake up` plans nothing                 | 03                 |
+| 05 Catalog               | Postgres and Polaris, catalog `pay` (static store key) | a table round-trips through Polaris              | 04                 |
+| 06 Scoped credentials    | store IAM and STS, Polaris credential vending          | a write outside the table's location is refused  | 05                 |
+| 07 Batch write           | Spark replaces the stage 2 stub writer                 | the day's row is in `raw.hello`                  | 06, 16             |
+| 08 Query                 | Trino                                                  | Trino reads the row back                         | 07                 |
+| 09 Site                  | export through Trino, DuckDB-WASM and Plot on the site | the site shows row count and last day, locally   | 08                 |
+| 13 Backup store          | SeaweedFS adapter, compat job                          | the same conformance tests run on SeaweedFS      | 08                 |
+| 14 Measure               | `bake measure`, 8 GB budget                            | a report per P0 stage                            | 09                 |
+| 17 P0 milestone          | `develop` squash-merged to `main`, `v0.1.0`            | the real chain deployed to `d`, `n` and `p`      | 09, 12, 13, 14, 15 |
 
 The user stories and decisions below describe P0 as a whole; each PR seed says which part it delivers.
 

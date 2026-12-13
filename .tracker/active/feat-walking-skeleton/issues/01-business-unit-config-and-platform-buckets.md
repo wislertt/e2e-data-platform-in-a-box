@@ -1,6 +1,6 @@
 # 01: Business unit config and platform buckets
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: None (can start immediately)
 
@@ -8,11 +8,11 @@ Blocked by: None (can start immediately)
 
 **Acceptance:**
 
-- [ ] `bake up` then `aws s3 ls` lists `bkt-d-pay-raw-<suffix>` and `bkt-d-pay-exp-site-<suffix>`.
-- [ ] A second `bake up` changes nothing and leaves objects in the buckets untouched.
-- [ ] With `ENV=n`, the names carry `n`.
-- [ ] The business unit code and the suffix are defined once; no other code spells them out.
-- [ ] The object store leaf's tests cover bucket creation on `up` and an idempotent second `up`, in their own Compose project.
-- [ ] The architecture's "Naming" and "Platform config" describe the business unit and the bucket creation as built, naming PR 04 as the move to Terraform.
-- [ ] The P0 table in `.tracker/backlog/platform-plan/p0/spec.md` marks 02 and 03 merged.
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass.
+- [x] `bake up` then `aws s3 ls` lists `bkt-d-pay-raw-<suffix>` and `bkt-d-pay-exp-site-<suffix>`.
+- [x] A second `bake up` changes nothing and leaves objects in the buckets untouched.
+- [x] With `ENV=n`, the names carry `n`.
+- [x] The business unit code and the suffix are defined once; no other code spells them out.
+- [x] The object store leaf's tests cover bucket creation on `up` and an idempotent second `up`, in their own Compose project.
+- [x] The architecture's "Naming" and "Platform config" describe the business unit and the bucket creation as built, naming PR 04 as the move to Terraform.
+- [x] The P0 table in `.tracker/backlog/platform-plan/p0/spec.md` marks 02 and 03 merged.
+- [x] `bake lint`, `bake test` and `bake foreach test` pass.
