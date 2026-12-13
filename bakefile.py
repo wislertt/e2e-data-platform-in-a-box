@@ -42,20 +42,22 @@ from object_store import (
     project_down_command,
 )
 from object_store.naming import Bucket, bucket_name, load_platform_config
-from object_store.store import S3_SERVICE
+from object_store.store import S3_CONTAINER_PORT, S3_SERVICE
 
 from bakelib_next import GlossaryLayoutFactory
 
 OBJECT_STORE_LEAF = Path("undercurrents/platform/object-store")
 CORE_LEAVES = [OBJECT_STORE_LEAF]
 BATCH_INGEST_LEAF = Path("producer/1-ingestion/batch-ingest")
-JOB_LEAVES = [BATCH_INGEST_LEAF]
+SITE_LEAF = Path("consumer/site")
+JOB_LEAVES = [BATCH_INGEST_LEAF, SITE_LEAF]
 
 
 class Stage(StrEnum):
     """A stage of `bake e2e`, named `<number>-<short name>`; members are in number order."""
 
     batch = "2-batch"
+    site = "5-site"
 
 
 def stages_to_run(stage: Stage | None) -> list[Stage]:
@@ -172,6 +174,32 @@ class RootBakebook(
                     "--s3-endpoint",
                     endpoint,
                 )
+            case Stage.site:
+                # the site's jobs run in containers, which reach the store over the project's network
+                network_endpoint = f"http://{S3_SERVICE}:{S3_CONTAINER_PORT}"
+                exp_bucket = bucket_name(self.env, Bucket("exp", "site"), config)
+                self._run_leaf(
+                    SITE_LEAF,
+                    "export",
+                    "--raw-bucket",
+                    bucket_name(self.env, Bucket("raw"), config),
+                    "--exp-bucket",
+                    exp_bucket,
+                    "--s3-endpoint",
+                    network_endpoint,
+                    "--compose-project",
+                    project,
+                )
+                self._run_leaf(
+                    SITE_LEAF,
+                    "build",
+                    "--exp-bucket",
+                    exp_bucket,
+                    "--s3-endpoint",
+                    network_endpoint,
+                    "--compose-project",
+                    project,
+                )
 
     def _project(self) -> str:
         return current_project(
@@ -183,14 +211,18 @@ class RootBakebook(
         """Print the URL and login of the running object store's web console."""
         self._run_leaf(OBJECT_STORE_LEAF, "console")
 
-    def _run_leaf(self, leaf: Path, *args: str) -> None:
-        if not (leaf / ".venv").exists():
-            # bake's own first-use sync cannot import a leaf's package in the same process
+    def _sync_leaf(self, leaf: Path) -> None:
+        """Create a Python leaf's environment when it has none."""
+        if (leaf / "pyproject.toml").exists() and not (leaf / ".venv").exists():
+            # without it bake runs the leaf in the root's .venv, which lacks the leaf's package
             self.ctx.run(
                 ["uv", "sync", "--frozen", "--all-groups", "--all-extras"],
                 cwd=leaf,
                 env=spawn_env(leaf),
             )
+
+    def _run_leaf(self, leaf: Path, *args: str) -> None:
+        self._sync_leaf(leaf)
         aws_config = str(aws_config_path(Path(__file__).parent, self.local_aws_config))
         self.ctx.run(
             ["bake", "-C", str(leaf), *args],

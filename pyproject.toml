@@ -10,6 +10,7 @@ dependencies = [
   "bakefile[lib]>=0.0.105",
   "bakelib-next",
   "object-store",
+  "pyyaml>=6.0.3",
   "typer>=0.29.3"
 ]
 

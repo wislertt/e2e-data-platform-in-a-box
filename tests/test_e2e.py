@@ -27,11 +27,11 @@ def bake_e2e(*args: str) -> tuple[int, str]:
 
 
 def test_without_a_stage_every_stage_runs_in_number_order() -> None:
-    assert [stage.value for stage in stages_to_run(None)] == ["2-batch"]
+    assert [stage.value for stage in stages_to_run(None)] == ["2-batch", "5-site"]
 
 
 def test_a_named_stage_runs_alone() -> None:
-    assert stages_to_run(Stage("2-batch")) == [Stage("2-batch")]
+    assert stages_to_run(Stage("5-site")) == [Stage("5-site")]
 
 
 def test_an_unknown_stage_fails_with_the_list_of_stage_names() -> None:
