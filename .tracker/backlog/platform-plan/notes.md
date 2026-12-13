@@ -4,7 +4,7 @@ Status: needs-triage
 
 Agreed in a grilling session on 2026-12-11, revised the same day after a job market and feasibility review, then for Terraform layout, naming, data prefixes and how `d` and `n` get data from `p`, then P0 in a second grilling (object store, swappable components, branch model, images, secrets). Undecided items are under "Open questions".
 
-Copied from the agent-home wiki into this repo. PR 02 (`p0/prs/02-docs.md`) splits it into `README.md`, `docs/reference/architecture.md`, `docs/adr/` and `GLOSSARY.md`, and trims this file to the roadmap (see "Where this plan goes"). P0 is planned PR by PR in `p0/spec.md`.
+Copied from the agent-home wiki into this repo. PR 02 (spec at `.tracker/active/docs-platform-docs/`) splits it into `README.md`, `docs/reference/architecture.md`, `docs/adr/` and `GLOSSARY.md`, and trims this file to the roadmap (see "Where this plan goes"). P0 is planned PR by PR in `p0/spec.md`.
 
 ## Goal
 
