@@ -188,17 +188,17 @@ Infrastructure names follow `<resource-type>-<env-code>-<description>` from Goog
 
 The six namespaces arrive in P0 PR 05 and the first table, `raw.hello`, in PR 07; the domain tables from P1 on. The decision and its reasons are in [ADR 0006](../adr/0006-data-prefixes-on-every-surface.md). Medallion (bronze, silver, gold) stays as the concept in docs and diagrams; every name uses one closed set of data prefixes.
 
-| Prefix | Medallion      | What it holds                                             | SSOT              | Rebuildable  |
-| ------ | -------------- | --------------------------------------------------------- | ----------------- | ------------ |
-| `raw`  | bronze         | data as landed: append-only, never rewritten              | yes, for rebuilds | no           |
-| `int`  | between layers | intermediate working data, audit builds, quarantined rows | no                | yes, expires |
-| `stg`  | silver         | conformed per source entity: typed, deduped, 3NF          | yes               | from `raw`   |
-| `fact` | gold           | Kimball facts, one stated grain each                      | yes               | from `stg`   |
-| `dim`  | gold           | Kimball dimensions, SCD2 where history matters            | yes               | from `stg`   |
-| `mart` | gold           | derived, ready to use: wide tables, features, site tables | no                | yes          |
-| `log`  | none           | ops logs (Airflow, services)                              | no                | not needed   |
-| `exp`  | none           | data packaged to leave the platform (the public site)     | no                | yes          |
-| none   | none           | platform config: `tfstate`                                | n/a               | n/a          |
+| Prefix | Medallion      | What it holds                                             | SSOT | Rebuildable  |
+| ------ | -------------- | --------------------------------------------------------- | ---- | ------------ |
+| `raw`  | bronze         | data as landed: append-only, never rewritten              | no   | no           |
+| `int`  | between layers | intermediate working data, audit builds, quarantined rows | no   | yes, expires |
+| `stg`  | silver         | conformed per source entity: typed, deduped, 3NF          | yes  | from `raw`   |
+| `fact` | gold           | Kimball facts, one stated grain each                      | yes  | from `stg`   |
+| `dim`  | gold           | Kimball dimensions, SCD2 where history matters            | yes  | from `stg`   |
+| `mart` | gold           | derived, ready to use: wide tables, features, site tables | no   | yes          |
+| `log`  | none           | ops logs (Airflow, services)                              | no   | not needed   |
+| `exp`  | none           | data packaged to leave the platform (the public site)     | no   | yes          |
+| none   | none           | platform config: `tfstate`                                | n/a  | n/a          |
 
 SSOT test: prefix in {`stg`, `fact`, `dim`}. Everything else is derived and rebuildable by definition, with no doc lookup. `raw` is kept for rebuilds, but it is the landed source, not the agreed truth.
 
@@ -400,7 +400,7 @@ Built in P0 PR 07 (the input) and PR 11 (catching up); the Airflow mapping in P1
 - Each run processes one logical date, loaded incrementally and idempotently: a rerun of the same logical date leaves the same rows.
 - The logical date is an input to the run, never read from the wall clock. The simulated date is the real date, because the ECB publishes only on real TARGET business days.
 - A missed logical date is caught up on the next run, one day at a time.
-- Airflow mapping (P1): the DAG passes the date of its `data_interval_start` as the logical date, never its own `logical_date`. Airflow's `logical_date` for a daily run is the day after the data, and its docs call it a value for identification with no meaning of its own, pointing to `data_interval_*` for that. This holds only while the DAG's data interval spans the previous day; the roadmap's P1 check (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
+- Airflow mapping (P1): the DAG uses a daily-interval timetable (`CronDataIntervalTimetable`, or `CronTriggerTimetable(..., interval=timedelta(days=1))`) and passes the date of its `data_interval_start` as the logical date. In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval: the run at 00:00 on 14 December then has both set to 14 December, the run day, not the day of data. With a daily interval, that run's `data_interval_start` is 13 December. The roadmap's P1 check (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
 
 ### State between runs
 

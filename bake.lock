@@ -101,8 +101,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:980c2534e51f36e1bebb9f10a006a2fb064cb8089e1468bed746cd0616749136"
-editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
+hash = "sha256:f11217f7e8fb47381abca5187a5ff91f403c2c240086e796a44e9c86c151a10b"
+editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n\nThe one exception to \"nothing outside it links into it\": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"

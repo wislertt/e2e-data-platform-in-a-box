@@ -30,7 +30,7 @@ _Avoid_: dataset (when the published product is meant)
 ### Time
 
 **Logical date**:
-The UTC calendar day of data a run processes. It is given to the run as input, never read from the wall clock, so a rerun of the same logical date gives the same result. An orchestrator's own run date can differ: Airflow's `logical_date` for a daily run is the day after the data it processes.
+The UTC calendar day of data a run processes. It is given to the run as input, never read from the wall clock, so a rerun of the same logical date gives the same result. An orchestrator's own run date can differ: under a bare daily trigger, Airflow's `logical_date` is the run day, not the day of data.
 _Avoid_: business day, run date, today
 
 **Business day**:

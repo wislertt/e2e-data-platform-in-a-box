@@ -37,7 +37,7 @@ Architecture
 14. As a reader, I want the decisions made only on `p0-foundations` (date and time column rules, each leaf folder as one repo, fixtures as release assets with a committed manifest, Renovate holding minor and major bumps, `gh-pages` as one orphan commit, the Triggers table) kept as planned design, so that the first pass's decisions are not lost.
 15. As a reader, I want the replanned spec and notes to win where the first pass disagrees, so that the docs match the P0 being built: each PR pins only its own images, the compat run is weekly and on PRs that touch the platform, and the first pass's memory figures are gone.
 16. As a reader, I want the planned FX conversion written down (latest ECB rate on or before the logical date, the rate's date stored beside the amount, reporting only, no restatement), so that P1 does not reopen it.
-17. As a reader, I want the planned Airflow mapping written down (the DAG passes its `data_interval_start` date as the logical date, never its own `logical_date`), so that P1 does not ship an off-by-one day.
+17. As a reader, I want the planned Airflow mapping written down (the DAG uses a daily-interval timetable and passes its `data_interval_start` date as the logical date), so that P1 does not ship an off-by-one day.
 
 ADRs
 
@@ -51,7 +51,7 @@ Glossary
 
 23. As an agent, I want one `GLOSSARY.md` with a **Data engineering** section and an **In the box** section, so that I can tell a word a real payments business uses from one this repo needs only because it is boxed.
 24. As an agent, I want each In the box term to name the real-world practice it stands in for where there is one, so that I can translate it for a real business.
-25. As an agent, I want **logical date** defined as the UTC calendar day of data a run processes, given as input, never the wall clock, with a note that Airflow's `logical_date` for a daily run is the day after, so that I use the term without the Airflow mix-up.
+25. As an agent, I want **logical date** defined as the UTC calendar day of data a run processes, given as input, never the wall clock, with a note that under a bare daily trigger Airflow's `logical_date` is the run day, not the day of data, so that I use the term without the Airflow mix-up.
 26. As an agent, I want **business day** kept with its industry meaning (a working day on a named calendar, such as a TARGET day), so that ECB rate days are named correctly.
 27. As an agent, I want **environment refresh** as the parent of replicator and masker, so that I have one word for copying production's source data into a lower environment.
 28. As an agent, I want the glossary to say SSOT is `stg`, `fact` and `dim`, with `raw` the landed source and `mart` derived, so that I never treat `raw` or `mart` as SSOT.
@@ -111,4 +111,4 @@ Checks
 ## Further Notes
 
 - ECB reference rates are "for information purposes only" (ECB); Mastercard's ECB-rate API returns "the last published rate" on a TARGET closing day. These back the FX decision.
-- Airflow's docs call `logical_date` "a value for identification" with no semantics and point to `data_interval_*` for meaning; that is why the mapping rule exists.
+- In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval, so the 00:00 run on 14 December has both set to 14 December; that is why the mapping rule needs a daily-interval timetable.
