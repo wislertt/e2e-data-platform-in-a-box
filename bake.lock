@@ -14,8 +14,8 @@ editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:77f37a8e24cc3b72168de339b84cad33a1fd8ae8bf39dd8c2764d8963ad4166c"
-editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n"
+hash = "sha256:63d6bdac81178964c8078e9551aff325374d3b0ae71e3f9e30622e23f018ce4d"
+editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
@@ -77,8 +77,8 @@ hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
-hash = "sha256:9ff0d14363ab772f65687f4509a096a6e5253f366b7b583c1a5b86dd190ab24f"
-editable.repo = "- `README.md`: what the platform is.\n- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n- `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.\n"
+hash = "sha256:11a66bb3470a4009c84271a1ad7f6e558a91f473b84a8e4b612a0ed6fc4b9791"
+editable.repo = "- `README.md`: what the platform is.\n- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n- `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.\n- `tests/e2e/`: the e2e test, which `bake test` skips. With Docker running, run it with `uv run pytest tests/e2e`. It runs `bake e2e` for two logical dates and a rerun in a Compose project of its own, and leaves the built page in `consumer/site/build/<compose project>/`.\n"
 
 [managed-content."docs/adr/.gitkeep"]
 template = "bakelib.factories:gitkeep"

@@ -1,0 +1,44 @@
+name: e2e
+
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    e2e:
+        name: e2e
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        env:
+            IMAGE_REGISTRY: ""
+            E2E_COMPOSE_PROJECT: dpbox-e2e
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+            - name: install-dependencies
+              run: uv sync --all-extras --all-groups --frozen
+
+            - name: setup-path
+              run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            - name: e2e
+              run: pytest tests/e2e -v
+
+            - name: upload-site
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: site-d
+                  path: consumer/site/build/${{ env.E2E_COMPOSE_PROJECT }}/
+                  if-no-files-found: error

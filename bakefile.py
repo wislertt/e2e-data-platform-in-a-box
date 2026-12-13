@@ -245,6 +245,8 @@ class RootBakebook(
         self._test(
             tests_paths=["tests/", "bakelib_next/tests/"],
             coverage_report=False,
+            # the e2e test needs Docker and runs in its own CI job
+            extra_args="--ignore=tests/e2e",
             durations=durations,
         )
 

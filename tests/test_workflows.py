@@ -85,3 +85,19 @@ def test_no_workflow_starts_or_stops_the_core_directly() -> None:
             for step in job.get("steps", []):
                 for line in step.get("run", "").splitlines():
                     assert line.split()[:2] not in (["bake", "up"], ["bake", "down"])
+
+
+def test_ci_runs_the_e2e_chain_in_one_arm_job_with_no_secrets_and_uploads_the_site() -> (
+    None
+):
+    caller = called(WORKFLOWS, "ci.yml")["e2e.yml"]
+    workflow = load(WORKFLOWS / "e2e.yml")
+    (job,) = workflow["jobs"].values()
+
+    assert "secrets" not in caller
+    assert "secrets." not in (WORKFLOWS / "e2e.yml").read_text()
+    assert job["runs-on"] == "ubuntu-24.04-arm"
+    assert any(
+        step.get("uses", "").startswith("actions/upload-artifact@")
+        for step in job["steps"]
+    )

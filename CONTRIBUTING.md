@@ -36,3 +36,4 @@ Work is tracked as markdown files under `.tracker/`, committed to git. Read `doc
 - `docs/adr/`: the decisions that are hard to reverse, with their reasons.
 - `GLOSSARY.md`: the domain terms.
 - `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.
+- `tests/e2e/`: the e2e test, which `bake test` skips. With Docker running, run it with `uv run pytest tests/e2e`. It runs `bake e2e` for two logical dates and a rerun in a Compose project of its own, and leaves the built page in `consumer/site/build/<compose project>/`.

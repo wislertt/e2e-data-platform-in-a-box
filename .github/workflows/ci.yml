@@ -64,3 +64,6 @@ jobs:
 
     foreach-test:
         uses: $/.github/workflows/foreach-test.yml
+
+    e2e:
+        uses: $/.github/workflows/e2e.yml
