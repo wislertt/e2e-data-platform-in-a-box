@@ -27,3 +27,4 @@ Blocked by: 06, 16
 - Fact to check: Spark 4.1 with Polaris (the spike on `backup/prototype/version-matrix` says yes).
 - Stage naming: stages are `<number>-<short name>` (PR 03); `--stage batch` in the demo is a placeholder until this grill settles how `e2e` picks a stage.
 - Port from `backup/p0-foundations`: `undercurrents/platform/stages/batch/spark/load_hello.py`.
+- Move e2e behind a label? PR 16 runs the e2e job (`.github/workflows/e2e.yml`) on every PR; weigh its run time once Spark joins the chain.

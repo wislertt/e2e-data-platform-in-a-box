@@ -460,7 +460,7 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 ## Environments and CI
 
-The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). Environments, deploys and Pages are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
+The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). From P0 PR 16, `ci.yml` also calls `e2e.yml` on every PR: one job on `ubuntu-24.04-arm`, with no secrets, runs the root e2e test (`tests/e2e/`: `bake e2e` for 2026-01-01 and 2026-01-02, then a rerun of 2026-01-02, checking the page's row count and last logical date) and uploads the built site, under base `/d/`, as the artifact `site-d`. The root `bake test` skips `tests/e2e/`, which needs Docker. Environments, deploys and Pages are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
