@@ -1,6 +1,6 @@
 # 02: `bake e2e 2-batch` lands a logical date in `raw`
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 01
 
@@ -8,13 +8,13 @@ Blocked by: 01
 
 **Acceptance:**
 
-- [ ] `bake e2e 2-batch --logical-date 2026-01-01` leaves one object under that day's path in `bkt-d-pay-raw-<suffix>` with the three metadata columns.
-- [ ] Rerunning the same logical date leaves one object with its original `_loaded_at`.
-- [ ] `bake e2e` without `--logical-date` fails; an unknown stage fails with the list of stage names.
-- [ ] With the core already up, `bake e2e` leaves it running; with it down, `bake e2e` starts it and stops it again, keeping the data.
-- [ ] No job reads the wall clock; only the entry point does, once.
-- [ ] The writer reaches the store over S3 only and fails when its bucket is missing.
-- [ ] The leaf is a SubBakebook reached by `bake foreach lint` and `bake foreach test`, and its tests (one write, a rerun, a missing bucket) run against a real store.
-- [ ] Root tests cover the stage list and starting and stopping the core only when `bake e2e` started it.
-- [ ] The architecture's "Layout", "bake" and "Running end to end" describe the batch ingestion leaf, `bake e2e` and the stage names as built, without stage folders.
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass.
+- [x] `bake e2e 2-batch --logical-date 2026-01-01` leaves one object under that day's path in `bkt-d-pay-raw-<suffix>` with the three metadata columns.
+- [x] Rerunning the same logical date leaves one object with its original `_loaded_at`.
+- [x] `bake e2e` without `--logical-date` fails; an unknown stage fails with the list of stage names.
+- [x] With the core already up, `bake e2e` leaves it running; with it down, `bake e2e` starts it and stops it again, keeping the data.
+- [x] No job reads the wall clock; only the entry point does, once.
+- [x] The writer reaches the store over S3 only and fails when its bucket is missing.
+- [x] The leaf is a SubBakebook reached by `bake foreach lint` and `bake foreach test`, and its tests (one write, a rerun, a missing bucket) run against a real store.
+- [x] Root tests cover the stage list and starting and stopping the core only when `bake e2e` started it.
+- [x] The architecture's "Layout", "bake" and "Running end to end" describe the batch ingestion leaf, `bake e2e` and the stage names as built, without stage folders.
+- [x] `bake lint`, `bake test` and `bake foreach test` pass.
