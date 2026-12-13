@@ -1,0 +1,34 @@
+# 10: Deploy
+
+Status: needs-triage
+
+Blocked by: 09
+
+**Goal:** The staged run in GitHub Actions, deployed to `d`, `n` and `p`, with each env's site on Pages.
+
+**Demo:** A PR labelled `deploy-d` deploys `d` and its site appears under `/d/`; a push to `main` deploys all three.
+
+**Includes:**
+
+- The custom env set `d`, `n`, `p` with one Env Bakebook each.
+- The GitHub settings task in `bakelib_next`: labels, rulesets, Pages in `gh-pages` branch mode, environments, approval on `p`; idempotent with a dry run.
+- `deploy-env.yml` with the zerv env lock, and `pr-unlock.yml`.
+- In CI each stage is one job; the state volumes travel between jobs as an artifact.
+- Publishing each env's site to `gh-pages`.
+- The secrets list: every secret the repo will need, by name and purpose. P0 sets none.
+
+**Leaves out:** state across days (PR 11); `p` starts from the seed until then.
+
+**Acceptance:**
+
+- [ ] The settings task is generic; `bake --dry-run github-settings` lists changes, a second run changes nothing.
+- [ ] A PR with `deploy-d`, `deploy-n` or `deploy-p` deploys that env and holds its lock; closing or unlabelling releases it; `p` waits for approval.
+- [ ] A push to `main` deploys `d`, `n` and `p` from one matrix.
+- [ ] `gh-pages` is one orphan commit; each deploy replaces only its env's folder.
+- [ ] The secrets list names an optional Docker Hub token; P0 runs with no secrets set.
+
+**To grill:**
+
+- Whether a deploy can run in a CI run that a new push cancels.
+- Whether this is too big and the settings task goes first on its own.
+- Docker Hub pull limits before the mirror exists in PR 12; move PR 12 earlier if they bite.

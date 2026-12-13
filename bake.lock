@@ -57,10 +57,10 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:5548cb48fdf2dea11340c808f7df0c1f3af626a3bd887dc5ce6607138f728d6a"
+hash = "sha256:4a185d751274e58d602487bf097553c9bd1d3565cc52198477d29e8af6c8cddf"
 editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
-editable.pointers = "- Read `.tracker/active/p0-foundations/spec.md` before working on a P0 ticket.\n"
-editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the business day into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n"
+editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.\n"
+editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the logical date into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n- Name every bucket, namespace, table and export with a data prefix: `raw`, `int`, `stg`, `fact`, `dim` or `mart`, and `log` or `exp` outside the catalog.\n"
 
 [managed-content."CODING_STANDARDS.md"]
 template = "bakelib.factories:coding-standards.md"
@@ -68,8 +68,8 @@ hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
-hash = "sha256:4754eb3102e943e657ae5b37d5cb47348bc351946f89416707e24b1d2e155d7a"
-editable.repo = "- `README.md`: what the platform is.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n"
+hash = "sha256:0ac3560c8659e1219a86e5b1508990b62e7701c7f3530478250e1082a7d978b0"
+editable.repo = "- `README.md`: what the platform is.\n- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n"
 
 [managed-content."docs/adr/.gitkeep"]
 template = "bakelib.factories:gitkeep"
@@ -101,8 +101,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:e2d3ea95f7232f2f7cc6cdabe37eceae5ef75d9bbddd72f724306780fc3e9a5d"
-editable.repo = "| File                                     | Load    | Read by            | Edit when                  |\n| ---------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                              | pointed | Explore            | Navigation, Stale steering |\n| `.tracker/active/p0-foundations/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
+hash = "sha256:f11217f7e8fb47381abca5187a5ff91f403c2c240086e796a44e9c86c151a10b"
+editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n\nThe one exception to \"nothing outside it links into it\": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"
