@@ -1,0 +1,23 @@
+services:
+    store:
+        image: ${IMAGE_RUSTFS:?run bake up}
+        environment:
+            RUSTFS_ACCESS_KEY: ${STORE_ROOT_USER:?run bake up}
+            RUSTFS_SECRET_KEY: ${STORE_ROOT_SECRET:?run bake up}
+            RUSTFS_VOLUMES: /data
+            RUSTFS_ADDRESS: ":9000"
+            RUSTFS_CONSOLE_ENABLE: "true"
+            RUSTFS_CONSOLE_ADDRESS: ":9001"
+        ports:
+            # a random localhost port, so two worktrees never clash
+            - "127.0.0.1::9000"
+            - "127.0.0.1::9001"
+        volumes:
+            - store-data:/data
+        healthcheck:
+            test: ["CMD-SHELL", "curl --fail --silent http://127.0.0.1:9000/health"]
+            interval: 2s
+            timeout: 5s
+            retries: 30
+volumes:
+    store-data:

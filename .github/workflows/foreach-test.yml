@@ -1,0 +1,40 @@
+name: foreach-test
+
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    foreach-test:
+        name: foreach-test
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 60
+        env:
+            IMAGE_REGISTRY: ""
+        steps:
+            - name: checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: setup-mise
+              uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+            - name: install-dependencies
+              run: uv sync --all-extras --all-groups --frozen
+
+            - name: setup-path
+              run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+
+            # bake's own first-use sync cannot import a leaf's package in the same process
+            - name: sync-leaves
+              run: git ls-files 'undercurrents/*/pyproject.toml' | xargs -n 1 dirname | xargs -I {} uv sync --frozen --all-groups --all-extras --directory {}
+
+            - name: foreach-test
+              run: bake foreach test

@@ -1,0 +1,87 @@
+"""The CI pattern: only the entry workflows have their own trigger, CI cancels a superseded run and CD never cancels."""
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
+ENTRY_WORKFLOWS = {"ci.yml", "cd.yml", "semantic-pull-request.yml", "security.yml"}
+
+
+def load(path: Path) -> dict[str, Any]:
+    # YAML 1.1 reads the `on:` key as True
+    workflow = yaml.safe_load(path.read_text())
+    workflow["on"] = workflow.pop(True, workflow.get("on"))
+    return workflow
+
+
+def called(workflows: Path, caller: str) -> dict[str, dict[str, Any]]:
+    return {
+        job["uses"].removeprefix("$/.github/workflows/"): job
+        for job in load(workflows / caller)["jobs"].values()
+        if job.get("uses", "").startswith("$/")
+    }
+
+
+def pattern_problems(workflows: Path) -> list[str]:
+    callers = called(workflows, "ci.yml").keys() | called(workflows, "cd.yml").keys()
+    problems = []
+    for path in sorted(workflows.glob("*.y*ml")):
+        if path.name in ENTRY_WORKFLOWS:
+            continue
+        if set(load(path)["on"] or {}) != {"workflow_call"}:
+            problems.append(f"{path.name} has its own trigger")
+        if path.name not in callers:
+            problems.append(f"{path.name} is not called from ci.yml or cd.yml")
+    return problems
+
+
+def test_only_the_entry_workflows_have_their_own_trigger_and_ci_or_cd_calls_the_rest() -> (
+    None
+):
+    assert pattern_problems(WORKFLOWS) == []
+
+
+def test_the_check_fails_on_a_workflow_with_its_own_trigger(tmp_path: Path) -> None:
+    for path in WORKFLOWS.glob("*.yml"):
+        (tmp_path / path.name).write_text(path.read_text())
+    (tmp_path / "rogue.yml").write_text(
+        "on:\n    push:\njobs:\n    x:\n        runs-on: ubuntu-latest\n"
+    )
+
+    assert pattern_problems(tmp_path) == [
+        "rogue.yml has its own trigger",
+        "rogue.yml is not called from ci.yml or cd.yml",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("caller", "cancels"),
+    [pytest.param("ci.yml", True, id="ci"), pytest.param("cd.yml", False, id="cd")],
+)
+def test_ci_cancels_a_superseded_run_and_cd_never_cancels(
+    caller: str, cancels: bool
+) -> None:
+    workflow = load(WORKFLOWS / caller)
+
+    assert workflow["concurrency"]["cancel-in-progress"] is cancels
+    for job in workflow["jobs"].values():
+        assert "concurrency" not in job
+
+
+@pytest.mark.parametrize("caller", ["ci.yml", "cd.yml"])
+def test_ci_and_cd_lint_and_test_every_leaf(caller: str) -> None:
+    workflows = called(WORKFLOWS, caller)
+
+    assert "foreach-lint.yml" in workflows
+    assert "foreach-test.yml" in workflows
+
+
+def test_no_workflow_starts_or_stops_the_core_directly() -> None:
+    for path in WORKFLOWS.glob("*.yml"):
+        for job in load(path)["jobs"].values():
+            for step in job.get("steps", []):
+                for line in step.get("run", "").splitlines():
+                    assert line.split()[:2] not in (["bake", "up"], ["bake", "down"])

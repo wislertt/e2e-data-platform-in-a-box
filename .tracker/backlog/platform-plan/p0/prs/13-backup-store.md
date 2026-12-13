@@ -12,7 +12,7 @@ Blocked by: 08
 
 - The SeaweedFS adapter: Compose service, config fragment, IAM step.
 - A compat job running the conformance tests and the stub chain on SeaweedFS from `ci.yml` and `cd.yml` (weekly, and on PRs that touch the platform). It never produces fixtures.
-- SeaweedFS added to the versions file.
+- SeaweedFS pinned in the object store leaf's pin file.
 
 **Acceptance:**
 

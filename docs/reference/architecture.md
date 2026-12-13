@@ -1,6 +1,6 @@
 # Architecture
 
-What exists today is only the repo skeleton: bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
+What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), and the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
 How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
@@ -51,11 +51,11 @@ Built in P3. The simulator plans dated scenarios. The daily `p` run meets them i
 
 ## Layout
 
-Planned: each folder below arrives with the first PR that puts a component in it, from P0 PR 03 on. Today the root holds only the root bakebook and the `bakelib_next/` leaf.
+Planned: each folder below arrives with the first PR that puts a component in it. Today the root holds the root bakebook, the `bakelib_next/` leaf and one leaf under `undercurrents/platform/`: `object-store/` (one subfolder per option, and its own pin file).
 
 The top level splits by ownership, using the lifecycle and undercurrents of _Fundamentals of Data Engineering_ (Reis and Housley): generation, producer, consumer and undercurrents, as the [glossary](../../GLOSSARY.md) defines them.
 
-Each leaf folder stands for one repo in a real data platform: one owning team, one toolchain, its own sub bakebook and its own tests. The folders above the leaves only group repos by ownership, like teams in a GitHub org. Versioning and release stay one process for the whole repo.
+Each leaf folder stands for one repo in a real data platform: one owning team, one toolchain, its own sub bakebook, its own tests and its own image pins. No leaf exists only to hold other leaves' pins, as no real repo does. The folders above the leaves only group repos by ownership, like teams in a GitHub org. Versioning and release stay one process for the whole repo.
 
 - A Python leaf is its own project, with its own `pyproject.toml`, lockfile and environment; there is no uv workspace. `bakelib_next/` already works this way.
 - It uses another leaf's code only as a declared dependency, through a path source under `[tool.uv.sources]`, for example `data-kit = { path = "../data-kit", editable = true }`. Never through `sys.path`, `pythonpath` or a relative import.
@@ -91,7 +91,7 @@ undercurrents/
    env-data/               Python: replicator and masker (p to n, p to d), scale and rate knobs
    observability/          Grafana dashboards, alerts, DLQ monitors
    orchestration/          Python: Airflow 3 DAGs
-   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, the versions file
+   platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, one leaf per component
    security/               the secrets list: every secret by name and purpose
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib (exists)
 ```
@@ -129,7 +129,7 @@ Each row is built in the phase or PR that first needs it: storage in P0 PR 03, t
 
 ### Version matrix
 
-Proved by the version spike on `backup/prototype/version-matrix` (a branch that never merges): Spark wrote one Iceberg table through Polaris onto RustFS with vended credentials, and Trino read it back. Each P0 PR pins only the images its own components start, by tag and digest, in the versions file (from PR 03); the rest are confirmed at each phase start.
+Proved by the version spike on `backup/prototype/version-matrix` (a branch that never merges): Spark wrote one Iceberg table through Polaris onto RustFS with vended credentials, and Trino read it back. Each P0 PR pins only the images its own components start, by tag and digest, in its component leaf's pin file (from PR 03); the rest are confirmed at each phase start.
 
 | Component    | Version                                                 |
 | ------------ | ------------------------------------------------------- |
@@ -307,11 +307,12 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
 
 ## bake
 
-The root bakebook and `bakelib_next/` exist (P0 PR 01); every root command beyond bakefile's own is planned, built in the PR named beside it.
+The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03); every other root command is planned, built in the PR named beside it.
 
 - Root bakebook: `ZervFlowFactory`, `PythonSpace`, `MetaBakebook`, `PreCommitSpace`, `LocalMarkdownTrackerFactory`, `SecurityGitHubActionsSpace`, and `GlossaryLayoutFactory` from `bakelib_next`. They write the Steering files, the tracker layout and the managed `ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml` and `security.yml`. `bake lint` also checks every relative link and anchor between the Markdown files, offline.
-- Planned, from the first component leaf in PR 03: each leaf folder of the tree is a SubBakebook with its own environment, and `bake foreach lint` and `bake foreach test` cover them. A stage folder can be a nested MetaBakebook.
-- Planned root commands: `up` and `down` (PR 03, growing with each component), `images-env` (PR 03), `e2e` (PR 07), `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `conformance` (PRs 03 to 13), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. A stage folder can be a nested MetaBakebook.
+- `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store.
+- Planned root commands: `e2e` (PR 16), `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -327,7 +328,9 @@ The staged run starts in P0 with two stub stages: stage 2 (PRs 07 and 08) and st
 
 The whole platform at once needs about 25 to 30 GB of memory, which fits neither a GitHub runner (16 GB) nor a default Docker Desktop VM. So the only run mode is staged, locally and in CI alike ([ADR 0004](../adr/0004-staged-runs-with-independent-deterministic-stages.md)).
 
-A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one `bake e2e --stage <name>` entry point, and one CI job.
+A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one `bake e2e` entry point and one CI job.
+
+A stage is named `<number>-<short name>` (`2-batch`) everywhere: folder, Compose profile, CI job and command argument, with no bare alias. How `bake e2e` picks one stage is settled in PR 16. `bake e2e` brings the core up, then starts, works and stops each stage in turn, then brings the core down, stopping only what it started.
 
 | Stage                       | Runs                                                                                                                            | Reads                                                       | Writes                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -345,7 +348,7 @@ A stage is a group of services that must run at the same time because they talk 
 - Day 1 has no model: stage 1 raises alerts with the Flink rules only until stage 4 has trained the first model, and the site marks those days as rules only.
 - Stage 0 runs only in `n` and `d`. In `p`, stage 1 creates the day's data itself: the simulator writes the OLTP, and Debezium and Flink land it in `raw`. ECB rates are pulled in stage 2.
 - Order inside a stage: Compose up, `terraform apply` for `core` then the stage's own project (if any), pipelines, Compose stop.
-- `bake up <stage>` starts the core plus one stage from the last state, for working on one part without the rest.
+- `bake up <stage>` (PR 07) starts the core plus one stage from the last state, for working on one part without the rest.
 
 ### Handoff between stages
 
@@ -395,7 +398,7 @@ A determinism test runs the chain, saves each boundary, reruns each stage alone 
 
 ### Logical date
 
-Built in P0 PR 07 (the input) and PR 11 (catching up); the Airflow mapping in P1.
+Built in P0 PR 16 (the input) and PR 11 (catching up); the Airflow mapping in P1.
 
 - Each run processes one logical date, loaded incrementally and idempotently: a rerun of the same logical date leaves the same rows.
 - The logical date is an input to the run, never read from the wall clock. The simulated date is the real date, because the ECB publishes only on real TARGET business days.
@@ -414,13 +417,14 @@ Built in P0 PR 11.
 
 ## Images
 
-Built in P0 PR 03 (the versions file and its env file) and PR 12 (the mirror, Renovate and the dependency checks).
+Built in P0 PR 03 (the object store's pin file, its env file and the Renovate config) and PR 12 (the mirror and the dependency checks).
 
-- One versions file lists every image as `name:tag@digest` plus the Iceberg jar versions. Each PR adds only the images its own components start. Compose reads image names from a `bake`-generated env file (`bake images-env`), so local runs and CI pull the same digests. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
-- A mirror job copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. It runs when the versions file changes and weekly. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
+- Each component leaf pins its own images as `name:tag@digest` in its own pin file (the object store's is `undercurrents/platform/object-store/src/object_store/images.yaml`); the Iceberg jar versions go in the pin file of the leaf that uses them. Each PR adds only the images its own components start. The leaf's `up` writes a gitignored env file from its pin file before it starts Compose, so local runs and CI pull the same digests. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
+- Each leaf's tests run a guard over the leaf's own folder: it fails on a Compose service with a hard-coded image or an `IMAGE_*` variable the leaf's pin file does not define. The pin code lives inline in the object store leaf until a second component needs it (PR 05), when it moves to shared code; until then no guard covers a Compose file outside a leaf that has the code.
+- A mirror job copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. It collects the pins from every leaf's pin file, and runs when a pin file changes and weekly. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
 - Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
-- Renovate bumps digests and patch tags in one batched weekly PR against `develop` (a custom regex manager for the versions file) and the runner label (its `github-runners` datasource). A minor or major tag waits for a tick on the Dependency Dashboard, since it can break the proven version matrix. `bake update` owns every other version, so Renovate's other managers are off.
+- Renovate bumps digests and patch tags in one batched weekly PR against `develop` (a custom regex manager over every leaf's pin file, in the bake-managed `.github/renovate.json5`) and the runner label (its `github-runners` datasource). A minor or major tag waits for a tick on the Dependency Dashboard, since it can break the proven version matrix. `bake update` owns every other version, so Renovate's other managers are off.
 - Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and a weekly `bake check-archived-repos` looks up the GitHub repo behind each upstream image and opens a `.tracker/` issue for each archived one. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
 
 ## Swappable components
@@ -431,7 +435,7 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 - Components meet through standard protocols, never product-specific features: S3, Iceberg REST, the Kafka protocol, JDBC, OTLP. A product-specific feature is allowed only behind that component's adapter, and the README lists it as migration debt.
 - One setting picks the option, for example `OBJECT_STORE=rustfs|seaweedfs`: its Compose service, config fragment and adapter steps.
-- One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read. `bake conformance` runs it.
+- One conformance test per protocol runs against every option. For S3: buckets, conditional writes (Terraform locking), STS, a Polaris write and read. It runs as the component leaf's tests, through `bake foreach test`.
 - One primary option runs the daily chain and is the only one that produces fixtures. Backups run in a compat job weekly and on PRs that touch the platform.
 - Backups: the object store in P0 (SeaweedFS; if its STS fails conformance, it stays on static keys and the README says so). Each other component's backup is decided at its phase start: catalog in P1 (Lakekeeper a likely candidate), schema registry in P2. The rest keep the protocol seam with no second option until there is a reason.
 
@@ -512,15 +516,15 @@ The pattern exists (P0 PR 01): only `ci.yml` and `cd.yml` start work, plus `sema
 
 Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and a planned PR-unlock workflow that releases the env lock when a PR closes or loses its label. CI cancels a superseded run; CD never cancels. A label added to a PR takes effect on its next push or a rerun.
 
-| Trigger                                    | Runs                                                                                                                                                                                           |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| PR, no label                               | `bake foreach lint`, unit tests, dbt on DuckDB, each changed stage alone on its fixture (path filters), the mirror if the versions file changed, the compat run if the PR touches the platform |
-| `pre-release` label                        | zerv pre-release version, GHCR images with the pre-release tag                                                                                                                                 |
-| `deploy-d` / `deploy-n` / `deploy-p` label | full e2e of the PR's code into that env, holding the zerv env lock until the PR closes or is unlabelled                                                                                        |
-| push to `main` (a milestone)               | semantic-release version, GHCR images, deploy `d`, `n`, `p`                                                                                                                                    |
-| daily schedule                             | `p`'s next logical date on `main`'s code, state snapshot, site                                                                                                                                 |
-| manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                                                                                                            |
-| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up                                                                                                                     |
+| Trigger                                    | Runs                                                                                                                                                                                    |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR, no label                               | `bake foreach lint`, unit tests, dbt on DuckDB, each changed stage alone on its fixture (path filters), the mirror if a pin file changed, the compat run if the PR touches the platform |
+| `pre-release` label                        | zerv pre-release version, GHCR images with the pre-release tag                                                                                                                          |
+| `deploy-d` / `deploy-n` / `deploy-p` label | full e2e of the PR's code into that env, holding the zerv env lock until the PR closes or is unlabelled                                                                                 |
+| push to `main` (a milestone)               | semantic-release version, GHCR images, deploy `d`, `n`, `p`                                                                                                                             |
+| daily schedule                             | `p`'s next logical date on `main`'s code, state snapshot, site                                                                                                                          |
+| manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                                                                                                     |
+| weekly schedule                            | compat run of backup options, dead-dependency check, image mirror catch-up                                                                                                              |
 
 GitHub disables scheduled workflows after 60 days without repo activity; accepted, the site shows the last run date.
 

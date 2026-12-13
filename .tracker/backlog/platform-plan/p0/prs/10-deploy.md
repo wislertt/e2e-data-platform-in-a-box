@@ -2,9 +2,9 @@
 
 Status: needs-triage
 
-Blocked by: 09
+Blocked by: 16
 
-**Goal:** The staged run in GitHub Actions, deployed to `d`, `n` and `p`, with each env's site on Pages.
+**Goal:** The walking skeleton's single e2e job and `deploy-d` (PR 16) grow into the full staged run, deployed to `d`, `n` and `p`, with each env's site on Pages.
 
 **Demo:** A PR labelled `deploy-d` deploys `d` and its site appears under `/d/`; a push to `main` deploys all three.
 
@@ -14,7 +14,7 @@ Blocked by: 09
 - The GitHub settings task in `bakelib_next`: labels, rulesets, Pages in `gh-pages` branch mode, environments, approval on `p`; idempotent with a dry run.
 - `deploy-env.yml` with the zerv env lock, and `pr-unlock.yml`.
 - In CI each stage is one job; the state volumes travel between jobs as an artifact.
-- Publishing each env's site to `gh-pages`.
+- Publishing `n` and `p` to `gh-pages` beside PR 16's `d`.
 - The secrets list: every secret the repo will need, by name and purpose. P0 sets none.
 
 **Leaves out:** state across days (PR 11); `p` starts from the seed until then.

@@ -59,3 +59,8 @@ jobs:
         uses: $/.github/workflows/lint.yml
 
     # additional jobs
+    foreach-lint:
+        uses: $/.github/workflows/foreach-lint.yml
+
+    foreach-test:
+        uses: $/.github/workflows/foreach-test.yml

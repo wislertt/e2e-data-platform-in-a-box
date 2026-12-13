@@ -1,0 +1,114 @@
+import os
+import subprocess
+import urllib.request
+import uuid
+from pathlib import Path
+
+import boto3
+import pytest
+from botocore.exceptions import ClientError
+from helpers import (
+    LEAF,
+    LOCAL_AWS_CONFIG,
+    MARKER_BUCKET,
+    REPO,
+    StoreRun,
+    bake,
+    bake_ok,
+    services,
+)
+
+from object_store.images import ENV_FILE
+
+
+def test_put_then_get_returns_the_same_bytes(store_run: StoreRun) -> None:
+    s3 = store_run.s3
+    s3.create_bucket(Bucket="raw-put-get")
+    s3.put_object(Bucket="raw-put-get", Key="a/b.bin", Body=b"\x00payload\xff")
+    body = s3.get_object(Bucket="raw-put-get", Key="a/b.bin")["Body"].read()
+    assert body == b"\x00payload\xff"
+
+
+def test_a_second_up_changes_nothing(store_run: StoreRun) -> None:
+    marker = store_run.s3.get_object(Bucket=MARKER_BUCKET, Key="marker")
+    assert marker["Body"].read() == b"kept"
+    assert [
+        (service["Service"], service["CreatedAt"], service["State"])
+        for service in store_run.after_second_up
+    ] == [
+        (service["Service"], service["CreatedAt"], "running")
+        for service in store_run.before_second_up
+    ]
+
+
+def test_a_created_bucket_is_listed(store_run: StoreRun) -> None:
+    store_run.s3.create_bucket(Bucket="raw-listed")
+    names = [bucket["Name"] for bucket in store_run.s3.list_buckets()["Buckets"]]
+    assert "raw-listed" in names
+
+
+def test_a_second_conditional_put_of_the_same_key_is_refused(
+    store_run: StoreRun,
+) -> None:
+    s3 = store_run.s3
+    s3.create_bucket(Bucket="raw-lock")
+    s3.put_object(Bucket="raw-lock", Key="lock", Body=b"first", IfNoneMatch="*")
+    with pytest.raises(ClientError) as refused:
+        s3.put_object(Bucket="raw-lock", Key="lock", Body=b"second", IfNoneMatch="*")
+    assert refused.value.response["Error"]["Code"] == "PreconditionFailed"
+    assert s3.get_object(Bucket="raw-lock", Key="lock")["Body"].read() == b"first"
+
+
+def test_root_console_prints_a_url_that_serves_the_web_console(
+    store_run: StoreRun,
+) -> None:
+    out = bake_ok("console", cwd=REPO, env={"COMPOSE_PROJECT_NAME": store_run.project})
+    url = next(word for word in out.split() if word.startswith("http://127.0.0.1:"))
+    with urllib.request.urlopen(url) as page:
+        assert page.status == 200
+        assert "<html" in page.read().decode().lower()
+    assert "rustfsadmin" in out
+
+
+def test_up_writes_an_aws_config_that_reaches_the_store_with_no_other_settings(
+    store_run: StoreRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in [k for k in os.environ if k.startswith("AWS_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("AWS_CONFIG_FILE", str(LOCAL_AWS_CONFIG))
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", str(LOCAL_AWS_CONFIG))
+    s3 = boto3.Session().client("s3")
+    names = [bucket["Name"] for bucket in s3.list_buckets()["Buckets"]]
+    assert MARKER_BUCKET in names
+
+
+def test_an_unknown_object_store_fails_with_the_list_of_options() -> None:
+    result = bake("up", cwd=LEAF, env={"OBJECT_STORE": "no-such-store"})
+    assert result.returncode != 0
+    assert (
+        "unknown OBJECT_STORE 'no-such-store'; options: ["
+        in result.stdout + result.stderr
+    )
+
+
+def test_a_leaf_down_keeps_another_components_containers_and_root_down_stops_them_all(
+    tmp_path: Path,
+) -> None:
+    project = {"COMPOSE_PROJECT_NAME": f"dpbox-test-{uuid.uuid4().hex[:6]}"}
+    other = tmp_path / "compose.yaml"
+    other.write_text("services:\n  other:\n    image: ${IMAGE_RUSTFS:?run bake up}\n")
+    try:
+        bake_ok("up", cwd=LEAF, env=project)
+        subprocess.run(
+            ["docker", "compose", "--env-file", str(ENV_FILE), "--file", str(other)]
+            + ["create", "other"],
+            env=os.environ | project,
+            capture_output=True,
+            check=True,
+        )
+        bake_ok("down", cwd=LEAF, env=project)
+        names = {s["Service"] for s in services(project["COMPOSE_PROJECT_NAME"])}
+        assert names == {"other"}
+    finally:
+        bake_ok("down", "--volumes", cwd=REPO, env=project)
+    assert services(project["COMPOSE_PROJECT_NAME"]) == []

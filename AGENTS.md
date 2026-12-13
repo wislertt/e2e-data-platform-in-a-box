@@ -24,6 +24,7 @@ A batch and streaming data platform for payments that runs in local Docker and f
 - Pass the logical date into a job as input; never read the wall clock in pipeline logic.
 - Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.
 - Name every bucket, namespace, table and export with a data prefix: `raw`, `int`, `stg`, `fact`, `dim` or `mart`, and `log` or `exp` outside the catalog.
+- Before you open a pull request, also run `bake foreach test`. It runs every leaf's tests and needs Docker running.
 
 ## Agent skills
 
