@@ -33,6 +33,7 @@ from bakelib import (
 )
 from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib_next.pages import publish
 from object_store import (
     DEFAULT_OBJECT_STORE,
     Compose,
@@ -201,6 +202,29 @@ class RootBakebook(
                     "--compose-project",
                     project,
                 )
+
+    @command()
+    def publish_site(
+        self,
+        site: Annotated[Path, typer.Option(help="The built site to publish")],
+        remote: Annotated[
+            str, typer.Option(help="The git remote to push to")
+        ] = "origin",
+    ) -> None:
+        """Replace ENV's folder on the remote's gh-pages branch with the built site."""
+        if self.env == "p":
+            console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
+            raise typer.Exit(1)
+        try:
+            commit = publish(
+                Path(__file__).parent, site, folder=self.env, remote=remote
+            )
+        except RuntimeError as error:
+            console.error(str(error), markup=False)
+            raise typer.Exit(1) from error
+        console.echo(
+            f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
+        )
 
     def _project(self) -> str:
         return current_project(
