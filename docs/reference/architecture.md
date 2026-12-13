@@ -1,6 +1,6 @@
 # Architecture
 
-What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03), and the business unit config with the platform's buckets that `bake up` creates (P0 PR 16). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
+What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03), and, from P0 PR 16, the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, and `bake e2e` with stage `2-batch`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
 How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
@@ -51,7 +51,7 @@ Built in P3. The simulator plans dated scenarios. The daily `p` run meets them i
 
 ## Layout
 
-Planned: each folder below arrives with the first PR that puts a component in it. Today the root holds the root bakebook, the `bakelib_next/` leaf and one leaf under `undercurrents/platform/`: `object-store/` (one subfolder per option, and its own pin file).
+Planned: each folder below arrives with the first PR that puts a component in it. Today the root holds the root bakebook, the `bakelib_next/` leaf, one leaf under `undercurrents/platform/`: `object-store/` (one subfolder per option, and its own pin file), and one under `producer/1-ingestion/`: `batch-ingest/` (the hello writer, a stub for stage `2-batch`).
 
 The top level splits by ownership, using the lifecycle and undercurrents of _Fundamentals of Data Engineering_ (Reis and Housley): generation, producer, consumer and undercurrents, as the [glossary](../../GLOSSARY.md) defines them.
 
@@ -76,7 +76,7 @@ generation/
    payments-service/       Go: payments API (create, refund, settle) on Postgres, OpenTelemetry, simulator, scenario calendar
 producer/
    1-ingestion/
-      batch-ingest/        Python: Spark, ECB to raw Iceberg
+      batch-ingest/        Python: Spark, ECB to raw Iceberg (exists: the hello writer stub)
       cdc/                 Debezium connector config, schema registry
       market-connectors/   Java (Gradle): Coinbase/Kraken WebSocket to Kafka
    2-transformation/
@@ -98,7 +98,8 @@ bakelib_next/              Python: generic bake code meant to port to bakefile's
 
 - Flyte lives with the ML team in `consumer/`, folder `ml/`; Airflow in `undercurrents/` drives the platform.
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
-- Spin-up order: platform, generation, producer 1, 2, 3, consumer. `bake e2e` encodes it.
+- Spin-up order: platform, generation, producer 1, 2, 3, consumer. The stage numbers of `bake e2e` encode it.
+- A stage has no folder. Each producer or consumer job lives in its owner's leaf, and a stage is an entry in the root `bake e2e`'s stage list that names the leaf commands it runs. Where a stage's Compose profile lives is decided in PR 07, the first stage with services of its own.
 - Security holds only the secrets list (PR 10) at first; CI scanning is the managed security workflow, which exists. The rest has no folder yet: pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
 
 Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs); Rust (absent from data engineering postings, and Java covers the connector).
@@ -311,12 +312,13 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
 
 ## bake
 
-The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03); every other root command is planned, built in the PR named beside it.
+The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03) and `e2e` (P0 PR 16); every other root command is planned, built in the PR named beside it.
 
 - Root bakebook: `ZervFlowFactory`, `PythonSpace`, `MetaBakebook`, `PreCommitSpace`, `LocalMarkdownTrackerFactory`, `SecurityGitHubActionsSpace`, and `GlossaryLayoutFactory` from `bakelib_next`. They write the Steering files, the tracker layout and the managed `ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml` and `security.yml`. `bake lint` also checks every relative link and anchor between the Markdown files, offline.
-- Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. A stage folder can be a nested MetaBakebook.
+- Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. The CI step that syncs the Python leaves before `bake foreach` covers `undercurrents/` and `producer/`. A leaf that runs jobs but is not core (`producer/1-ingestion/batch-ingest`) is listed in `sub_bakebooks` but not in `CORE_LEAVES`.
 - `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store. Then it creates the platform's missing buckets for `ENV` (see "Platform config").
-- Planned root commands: `e2e` (PR 16), `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- `e2e [STAGE] --logical-date YYYY-MM-DD` runs one logical date through the stages (see "Running end to end").
+- Planned root commands: `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -332,9 +334,19 @@ The staged run starts in P0 with two stub stages: stage 2 (PRs 07 and 08) and st
 
 The whole platform at once needs about 25 to 30 GB of memory, which fits neither a GitHub runner (16 GB) nor a default Docker Desktop VM. So the only run mode is staged, locally and in CI alike ([ADR 0004](../adr/0004-staged-runs-with-independent-deterministic-stages.md)).
 
-A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one `bake e2e` entry point and one CI job.
+A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one entry in `bake e2e`'s stage list and one CI job.
 
-A stage is named `<number>-<short name>` (`2-batch`) everywhere: folder, Compose profile, CI job and command argument, with no bare alias. How `bake e2e` picks one stage is settled in PR 16. `bake e2e` brings the core up, then starts, works and stops each stage in turn, then brings the core down, stopping only what it started.
+A stage is named `<number>-<short name>` (`2-batch`) everywhere: Compose profile, CI job and command argument, with no bare alias. Stages have no folders (see "Layout").
+
+`bake e2e [STAGE] --logical-date YYYY-MM-DD` is built in P0 PR 16; its stage list holds `2-batch` so far:
+
+- Without `STAGE` it runs every stage in number order; with one it runs that stage alone. An unknown stage fails with the list of stage names, and a missing `--logical-date` fails: no run falls back to today.
+- Its entry point reads the wall clock once, as UTC, for `_loaded_at`, and passes it into each job with the logical date. No job reads the clock.
+- It runs `bake up` only when the core's object store is not running, and `bake down` (never `--volumes`) afterwards only if it ran `bake up`, also when a stage fails. It never deletes data, so a second logical date builds on the first.
+- It builds the bucket names from the platform config and reads the store's S3 endpoint, and hands both to each job, with the store's keys through `AWS_CONFIG_FILE`; jobs build no names.
+- `2-batch` runs the batch ingestion leaf's `write-hello`: one Parquet row (`greeting`, `_logical_date`, `_loaded_at`, `_source`) at `hello/_logical_date=YYYY-MM-DD/part-0.parquet` in `bkt-<env>-pay-raw-<suffix>`, over S3 only. If that day's path already holds an object it writes nothing, so a rerun keeps the original `_loaded_at`; a missing bucket fails the run. PR 07 replaces the writer with Spark.
+
+Each stage's own services (from PR 07) start, work and stop in turn inside the run.
 
 | Stage                       | Runs                                                                                                                            | Reads                                                       | Writes                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
