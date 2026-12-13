@@ -51,7 +51,7 @@ class ObjectStoreBakebook(PythonSpace):
             compose.store,
             s3_address,
         )
-        # TODO(P0 PR 04): Terraform core creates the buckets, from the same platform.yaml
+        # TODO: PR 04 moves bucket creation to Terraform core
         created = create_buckets(
             s3_client(compose.store, s3_address), platform_buckets(self.env)
         )

@@ -15,6 +15,10 @@ Blocked by: 03
 - Every `bake up` plans and applies only when the plan has changes.
 - The Terraform locking item of the conformance tests.
 
+**Decided:**
+
+- Terraform is the one source of resource names. Its config holds the business unit code and the bucket suffix, builds every bucket name and outputs it. `bake` reads `terraform output -json` and hands the names to jobs, as it does from P0 PR 16. `platform.yaml`, `object_store/naming.py` and the object store leaf's bucket creation are deleted. The name format tests move to a Terraform test or a check on the outputs.
+
 **Leaves out:** Postgres roles (PR 05), store users and STS (PR 06).
 
 **Acceptance:**

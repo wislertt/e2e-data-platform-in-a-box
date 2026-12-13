@@ -6,6 +6,14 @@ Mechanical rules live in the automated checks (`bake lint --all-tiers`). This fi
 
 Write here the judgement calls a review applies: each as the rule, one line of reason, and a bad and good pair where one helps.
 
+## Commands
+
+- A command that starts something stops only what it started, also when it fails. To debug a failed run, start it yourself first (`bake up`), and the command leaves it running.
+
+## TODOs
+
+- A `TODO` for work a planned PR does names the PR in its text, with no fields: `TODO: PR 07 replaces this stub with a Spark job`, not `TODO(P0 PR 07): replace this stub`.
+
 ## Comments
 
 - A comment is one line, and only for a non-obvious why.

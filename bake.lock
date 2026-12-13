@@ -74,7 +74,8 @@ editable.rules = "- Branch features from `develop` and open the PR against it at
 
 [managed-content."CODING_STANDARDS.md"]
 template = "bakelib.factories:coding-standards.md"
-hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
+hash = "sha256:d85f15fe3a4bc3060c03218baadb8a21670e91904cb893840c9831fd1926066f"
+editable.body = "Write here the judgement calls a review applies: each as the rule, one line of reason, and a bad and good pair where one helps.\n\n## Commands\n\n- A command that starts something stops only what it started, also when it fails. To debug a failed run, start it yourself first (`bake up`), and the command leaves it running.\n\n## TODOs\n\n- A `TODO` for work a planned PR does names the PR in its text, with no fields: `TODO: PR 07 replaces this stub with a Spark job`, not `TODO(P0 PR 07): replace this stub`.\n"
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
