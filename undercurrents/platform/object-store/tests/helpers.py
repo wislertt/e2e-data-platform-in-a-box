@@ -7,14 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import boto3
-from botocore.config import Config
-
 from object_store import DEFAULT_OBJECT_STORE, Compose, ObjectStore, get_store
+from object_store.buckets import s3_client as store_s3_client
 
 LEAF = Path(__file__).parent.parent
 REPO = LEAF.parent.parent.parent
 MARKER_BUCKET = "raw-marker"
+PROJECT = f"dpbox-test-{uuid.uuid4().hex[:6]}"
 # keeps test runs from rewriting the developer's own .aws/config
 LOCAL_AWS_CONFIG = (
     Path(tempfile.gettempdir()) / f"dpbox-test-aws-{uuid.uuid4().hex[:6]}" / "config"
@@ -27,6 +26,8 @@ class StoreRun:
     s3: Any
     before_second_up: list[dict[str, Any]]
     after_second_up: list[dict[str, Any]]
+    buckets_before_second_up: list[dict[str, Any]]
+    buckets_after_second_up: list[dict[str, Any]]
 
 
 def bake(
@@ -58,15 +59,13 @@ def store_under_test() -> ObjectStore:
     return get_store(os.environ.get("OBJECT_STORE", DEFAULT_OBJECT_STORE))
 
 
+def bake_in_project(*args: str, env: dict[str, str] | None = None) -> str:
+    """Run the leaf's `bake` in the session's own Compose project."""
+    return bake_ok(*args, cwd=LEAF, env={"COMPOSE_PROJECT_NAME": PROJECT} | (env or {}))
+
+
 def s3_client(compose: Compose) -> Any:
-    return boto3.client(
-        "s3",
-        endpoint_url=f"http://{compose.s3_address()}",
-        aws_access_key_id=compose.store.root_user,
-        aws_secret_access_key=compose.store.root_secret,
-        region_name="us-east-1",
-        config=Config(s3={"addressing_style": "path"}, retries={"max_attempts": 2}),
-    )
+    return store_s3_client(compose.store, compose.s3_address())
 
 
 def services(project: str) -> list[dict[str, Any]]:

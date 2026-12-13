@@ -4,12 +4,11 @@ version = "0.0.0"
 description = "The platform's object store: one option per subfolder, picked by OBJECT_STORE, started and stopped with Compose."
 classifiers = ["Private :: Do Not Upload"]
 requires-python = ">=3.15"
-dependencies = ["pyyaml>=6.0.3"]
+dependencies = ["boto3>=1.40.0", "pyyaml>=6.0.3"]
 
 [dependency-groups]
 dev = [
   "bakefile[lib]>=0.0.105",
-  "boto3>=1.40.0",
   "deptry>=0.24.0",
   "pytest-cov>=7.0.0",
   "pytest>=9.0.2",
@@ -27,6 +26,7 @@ known_first_party = ["object_store"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
+boto3 = ["boto3", "botocore"]
 pyyaml = ["yaml"]
 
 [tool.ruff.lint.isort]

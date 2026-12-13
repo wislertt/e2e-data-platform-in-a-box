@@ -14,11 +14,13 @@ from helpers import (
     REPO,
     StoreRun,
     bake,
+    bake_in_project,
     bake_ok,
     services,
 )
 
 from object_store.images import ENV_FILE
+from object_store.naming import platform_buckets
 
 
 def test_put_then_get_returns_the_same_bytes(store_run: StoreRun) -> None:
@@ -39,6 +41,28 @@ def test_a_second_up_changes_nothing(store_run: StoreRun) -> None:
         (service["Service"], service["CreatedAt"], "running")
         for service in store_run.before_second_up
     ]
+
+
+def test_up_creates_the_platform_buckets_for_the_env(store_run: StoreRun) -> None:
+    names = [bucket["Name"] for bucket in store_run.s3.list_buckets()["Buckets"]]
+    assert set(platform_buckets("d")) <= set(names)
+    assert all(name.startswith("bkt-d-") for name in platform_buckets("d"))
+
+
+def test_a_second_up_leaves_the_platform_buckets_and_their_objects_alone(
+    store_run: StoreRun,
+) -> None:
+    assert store_run.buckets_after_second_up == store_run.buckets_before_second_up
+    for bucket in platform_buckets("d"):
+        body = store_run.s3.get_object(Bucket=bucket, Key="marker")["Body"].read()
+        assert body == b"kept"
+
+
+def test_up_with_env_n_creates_buckets_named_for_n(store_run: StoreRun) -> None:
+    bake_in_project("up", env={"ENV": "n"})
+    names = [bucket["Name"] for bucket in store_run.s3.list_buckets()["Buckets"]]
+    assert set(platform_buckets("n")) <= set(names)
+    assert all(name.startswith("bkt-n-") for name in platform_buckets("n"))
 
 
 def test_a_created_bucket_is_listed(store_run: StoreRun) -> None:

@@ -13,7 +13,9 @@ from object_store import (
     get_store,
     write_aws_config,
 )
+from object_store.buckets import create_buckets, s3_client
 from object_store.images import write_env
+from object_store.naming import platform_buckets
 
 
 class ObjectStoreBakebook(PythonSpace):
@@ -36,15 +38,22 @@ class ObjectStoreBakebook(PythonSpace):
 
     @command()
     def up(self) -> None:
-        """Write the image env file, start the object store named by OBJECT_STORE, wait until it is healthy, and write `.aws/config` for it."""
+        """Write the image env file, start the object store named by OBJECT_STORE, wait until it is healthy, write `.aws/config` for it, and create the platform's missing buckets for ENV."""
         compose = self._compose()
         write_env(self.image_registry)
         self.ctx.run(compose.up_command(), env=compose.env())
+        s3_address = compose.s3_address()
         write_aws_config(
             aws_config_path(Path(__file__).parent, self.local_aws_config),
             compose.store,
-            compose.s3_address(),
+            s3_address,
         )
+        # TODO: Terraform core creates the buckets from PR 04, from the same platform.yaml
+        created = create_buckets(
+            s3_client(compose.store, s3_address), platform_buckets(self.env)
+        )
+        for name in created:
+            console.echo(f"created bucket {name}", highlight=False)
 
     @command()
     def console(self) -> None:
