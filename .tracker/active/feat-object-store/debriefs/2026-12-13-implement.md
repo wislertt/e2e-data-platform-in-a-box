@@ -1,0 +1,9 @@
+- **Repeated work**: reaching the store by hand needed the random port from `docker compose port`, the root keys and path-style addressing; `bake console` now prints the console URL and login.
+- **Information access**: RustFS 1.0.7 serves its console under `/rustfs/console/` on container port 9001 (set by `RUSTFS_CONSOLE_ADDRESS` in `undercurrents/platform/object-store/src/object_store/rustfs/compose.yaml`); the port's root path returns S3 `AccessDenied`.
+- **Automated checks**: a leaf command run through the root's `_run_leaf` prints with rich highlighting, so a URL gets colour codes; the leaf `console` prints with `highlight=False` so `tests/test_object_store.py` can parse it.
+- **Automated checks**: the first `bake lint --all-tiers` after the edit failed on `ruff-format` and passed on rerun with no further edits.
+- **Information access**: `undercurrents/platform/object-store/tests/helpers.py` sets `LOCAL_AWS_CONFIG` to a temp file for every `bake` it runs, because leaf `up` otherwise rewrites the worktree's `.aws/config` with a test project's endpoint.
+- **Automated checks**: `bake setup-dev` adds `bun` to `mise.toml` on every run, and its `clean` step deletes the gitignored `.aws/config`, `.env.images` and leaf `.venv` until the next `bake up`.
+- **Navigation**: `.github/renovate.json5` is managed by bakelib's `RenovateSpace`; only its `extends` and `repo` editable blocks are ours, and `bake mc lock` records them in `bake.lock`.
+- **Repeated work**: the Renovate config was checked by hand with `npx --package renovate -- renovate-config-validator .github/renovate.json5`; no lint step validates it.
+- **Read**: `CODING_STANDARDS.md`, `docs/agents/debrief.md`, `docs/reference/architecture.md`
