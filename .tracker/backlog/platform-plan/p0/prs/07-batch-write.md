@@ -24,5 +24,5 @@ Blocked by: 06
 
 **To grill:**
 
-- Fact to check: Spark 4.1 with Polaris (the spike on `prototype/version-matrix` says yes).
-- Port from `p0-foundations`: `undercurrents/platform/stages/batch/spark/load_hello.py`.
+- Fact to check: Spark 4.1 with Polaris (the spike on `backup/prototype/version-matrix` says yes).
+- Port from `backup/p0-foundations`: `undercurrents/platform/stages/batch/spark/load_hello.py`.

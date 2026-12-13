@@ -28,4 +28,4 @@ Blocked by: 01
 
 - Where the leaf lives (`undercurrents/platform/object-store/` or per store) and where the adapter seam sits, so PR 13 adds SeaweedFS beside it.
 - Which parts of the component shape go to `bakelib_next` now, and which wait until a second component repeats them.
-- Port from `p0-foundations`: `undercurrents/platform/images.yaml`, `images.py`, `tests/test_images.py`, the RustFS service and tests.
+- Port from `backup/p0-foundations`: `undercurrents/platform/images.yaml`, `images.py`, `tests/test_images.py`, the RustFS service and tests.

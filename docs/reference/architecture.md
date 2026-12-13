@@ -129,7 +129,7 @@ Each row is built in the phase or PR that first needs it: storage in P0 PR 03, t
 
 ### Version matrix
 
-Proved by the version spike on `prototype/version-matrix` (a branch that never merges): Spark wrote one Iceberg table through Polaris onto RustFS with vended credentials, and Trino read it back. Each P0 PR pins only the images its own components start, by tag and digest, in the versions file (from PR 03); the rest are confirmed at each phase start.
+Proved by the version spike on `backup/prototype/version-matrix` (a branch that never merges): Spark wrote one Iceberg table through Polaris onto RustFS with vended credentials, and Trino read it back. Each P0 PR pins only the images its own components start, by tag and digest, in the versions file (from PR 03); the rest are confirmed at each phase start.
 
 | Component    | Version                                                 |
 | ------------ | ------------------------------------------------------- |

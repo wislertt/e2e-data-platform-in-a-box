@@ -26,4 +26,4 @@ Blocked by: 03
 **To grill:**
 
 - How Terraform itself is pinned and installed (mise, an image, or both), and whether it joins Renovate in PR 12.
-- Port from `p0-foundations`: `undercurrents/platform/terraform/core/`, `tests/conformance/lock-project/`.
+- Port from `backup/p0-foundations`: `undercurrents/platform/terraform/core/`, `tests/conformance/lock-project/`.

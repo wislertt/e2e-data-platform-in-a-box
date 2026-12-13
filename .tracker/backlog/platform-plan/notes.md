@@ -46,7 +46,7 @@ The repo is public from day one (free Actions and Pages). The early history will
 ## Facts to check at phase start
 
 - Checked on 2026-12-11 for P0: arm64 images exist for every service; MinIO's community image is gone (RustFS instead); Debezium moved to `quay.io`; Docker Hub allows 100 anonymous pulls per 6 hours; an arm64 runner has 46 GB free before cleanup, x64 22 GB (53 GB after); the S3 backend works against S3-compatible stores on a best-effort basis; providers for Kafka, PostgreSQL and Grafana are maintained (Grafana 5.0 is a fresh major); Polaris has no usable Terraform provider; Iceberg 1.12.0 supports Flink 2.1 to 2.3 and Spark up to 4.1, not 4.3.
-- Still open for P0, with what the first pass on `p0-foundations` found. Treat each as expected, not proven:
+- Still open for P0, with what the first pass on `backup/p0-foundations` found. Treat each as expected, not proven:
     - RustFS refuses a second conditional PUT, so Terraform locking works: first pass found yes (its conformance suite passed against RustFS); reconfirm in PR 03 (the conditional PUT) and PR 04 (two Terraform operations blocking each other).
     - Polaris on a fresh Postgres: first pass found its bootstrap fails until the `polaris_schema` schema exists, which Polaris 1.9.1 does not create; reconfirm in PR 05.
     - RustFS's admin API for users and policies: first pass found it works through the `rustfs/rc` CLI (`rc admin user add`, `rc admin policy create`, `rc admin policy attach`), with idempotent reruns not tested; reconfirm in PR 06.

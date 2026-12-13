@@ -23,4 +23,4 @@ Blocked by: 09
 
 **To grill:**
 
-- Scope assumed: only the stages P0 runs, no P2 to P4 images. `p0-foundations` pinned those early just to measure them. Confirm.
+- Scope assumed: only the stages P0 runs, no P2 to P4 images. `backup/p0-foundations` pinned those early just to measure them. Confirm.

@@ -28,4 +28,4 @@ Blocked by: 04
 
 - The test client for the round trip (PyIceberg is the likely pick, since it speaks Iceberg REST with no JVM).
 - The static store key: assumed acceptable because it is local only and PR 06 removes it. Confirm.
-- Port from `p0-foundations`: the Polaris and Postgres services, the setup step and its tests.
+- Port from `backup/p0-foundations`: the Polaris and Postgres services, the setup step and its tests.

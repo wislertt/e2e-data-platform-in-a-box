@@ -27,4 +27,4 @@ Blocked by: 03
 
 - Order: listed after the state store, but only blocked by PR 03; it moves earlier if Docker Hub limits bite.
 - Fact to check: GHCR packages pushed by the mirror can be made public from the workflow.
-- Port from `p0-foundations`: `.github/workflows/mirror-images.yml`.
+- Port from `backup/p0-foundations`: `.github/workflows/mirror-images.yml`.

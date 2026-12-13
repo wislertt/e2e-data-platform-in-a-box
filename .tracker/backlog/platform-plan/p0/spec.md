@@ -4,7 +4,7 @@ Status: needs-triage
 
 Source of every decision: `docs/reference/architecture.md`, with the reasons in `docs/adr/`, and the roadmap in `../notes.md` ("Phases" and "Facts to check at phase start"). PR 02 brought these docs into the repo.
 
-A first pass built all of P0 in one branch, `p0-foundations`, kept on GitHub as the reference. It was too big to review, so P0 restarts from `develop` in small PRs, porting and trimming files from that branch rather than rewriting them.
+A first pass built all of P0 in one branch, `backup/p0-foundations`, kept on GitHub as the reference. It was too big to review, so P0 restarts from `develop` in small PRs, porting and trimming files from that branch rather than rewriting them.
 
 ## PRs
 
@@ -41,7 +41,7 @@ Today none of that exists. The tools I planned around have already moved under m
 P0 delivers a working, deployed skeleton with a tiny but real data flow through it.
 
 - The repo starts from bakefile's conventions: Steering files, the local `.tracker/`, lint, a CI that passes, and the plan split into the repo's own docs (README, architecture, ADRs, glossary), with `../notes.md` as the roadmap.
-- A throwaway spike (done, on `prototype/version-matrix`) proved one version matrix: Spark writes an Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its only output on the main line is the pinned versions, added image by image as each component lands.
+- A throwaway spike (done, on `backup/prototype/version-matrix`) proved one version matrix: Spark writes an Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its only output on the main line is the pinned versions, added image by image as each component lands.
 - The platform core comes up from one command: the object store, Polaris with its Postgres, Terraform `core`, and the setup steps for store users and Polaris catalog, namespaces, principals and grants.
 - A stub chain of two stages runs one logical date: stage 2 appends one row to `raw.hello`, stage 5 builds a site page showing the row count and the last logical date. Run it on two logical dates and the page shows two rows.
 - The same staged run works locally and in CI, deploys to `d`, `n` and `p` through PR labels and milestone pushes, and `p` keeps its state across days as a protected release asset.
@@ -172,7 +172,7 @@ Repo
 
 Version spike
 
-- On `prototype/version-matrix`, never merged. Spark 4.1.4 with Iceberg 1.12.0's 4.1 runtime first, else Spark 3.5.10 with the 3.5 runtime. Polaris 1.9.1 with its Postgres metastore, RustFS, Trino 484 with the REST catalog, OAuth2 and vended credentials.
+- On `backup/prototype/version-matrix`, never merged. Spark 4.1.4 with Iceberg 1.12.0's 4.1 runtime first, else Spark 3.5.10 with the 3.5 runtime. Polaris 1.9.1 with its Postgres metastore, RustFS, Trino 484 with the REST catalog, OAuth2 and vended credentials.
 - Output: the versions file (images by digest, Iceberg jars) and a note of what failed. Flink is not in the spike; it is checked at P2 start.
 
 Images
@@ -237,4 +237,4 @@ Dependency health and secrets
 - Facts still open for P0, to settle during the spike or conformance work: GHCR packages pushed by the mirror are public; RustFS and SeaweedFS refuse a second conditional PUT, so Terraform locking works; SeaweedFS STS with its advanced IAM config (one Polaris blog post says it has none); RustFS's admin API for users and policies; Spark 4.1 with Polaris.
 - If RustFS fails a must-pass conformance item, swap the primary to SeaweedFS rather than add product-specific workarounds; that is what the swappable design is for.
 - `deploy-p` is a speed-up for early work and is removed once things settle; `p`'s state protection does not depend on it.
-- The version spike is done: `prototype/version-matrix` (local, never merged) proved the matrix, and its pinned versions reach the main line image by image, starting in PR 03.
+- The version spike is done: `backup/prototype/version-matrix` (local, never merged) proved the matrix, and its pinned versions reach the main line image by image, starting in PR 03.
