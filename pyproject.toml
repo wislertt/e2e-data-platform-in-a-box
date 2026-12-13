@@ -1,0 +1,38 @@
+[project]
+name = "e2e-data-platform-in-a-box"
+version = "0.0.0" # use git tag
+license = "Apache-2.0"
+description = "A full batch and streaming data platform for payments that runs in local Docker and free GitHub Actions."
+readme = "README.md"
+classifiers = ["Private :: Do Not Upload"]
+requires-python = ">=3.15"
+dependencies = [
+  "bakefile[lib]>=0.0.105",
+  "bakelib-next"
+]
+
+[dependency-groups]
+dev = [
+  "deptry>=0.24.0",
+  "pre-commit>=4.5.1",
+  "pytest-cov>=7.0.0",
+  "pytest>=9.0.2",
+  "toml-sort>=0.24.3"
+]
+
+[tool.deptry]
+# bakelib_next is its own leaf and declares its own dependencies
+extend_exclude = ["bakelib_next"]
+
+[tool.deptry.package_module_name_map]
+bakefile = ["bake", "bakelib"]
+bakelib-next = ["bakelib_next"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+bakelib-next = { path = "bakelib_next", editable = true }
