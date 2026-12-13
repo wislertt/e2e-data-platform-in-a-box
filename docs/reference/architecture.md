@@ -1,6 +1,6 @@
 # Architecture
 
-What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), and the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
+What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03), and the business unit config with the platform's buckets that `bake up` creates (P0 PR 16). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
 How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
@@ -149,6 +149,8 @@ Proved by the version spike on `backup/prototype/version-matrix` (a branch that 
 
 Terraform `core` is built in P0 PR 04 (buckets) and PR 05 (Postgres roles); the streaming project in P2; the observability project in P3.
 
+Until PR 04, the object store leaf's `up` creates the platform's buckets for the current `ENV` with plain S3 calls, and leaves existing buckets and their objects alone (P0 PR 16). The buckets it creates, the business unit and the bucket suffix are in one committed config, `undercurrents/platform/object-store/src/object_store/platform.yaml`, and one name builder in the same package (`object_store.naming`) turns them into names. PR 04 moves the bucket creation to Terraform `core`, which reads the same config.
+
 Compose starts the containers; Terraform creates what lives inside them once they are up.
 
 | Project                            | Applied in                  | Creates                                                                                                                               |
@@ -166,22 +168,24 @@ Compose starts the containers; Terraform creates what lives inside them once the
 
 ## Naming
 
-Built with each resource: buckets in P0 PR 04, the catalog, namespaces and principals in PRs 05 and 06, topics in P2, Grafana folders in P3.
+Built with each resource: buckets in P0 PR 16 (created by the object store leaf's `up`, moved to Terraform in PR 04), the catalog, namespaces and principals in PRs 05 and 06, topics in P2, Grafana folders in P3.
 
 Infrastructure names follow `<resource-type>-<env-code>-<description>` from Google's Security Foundations Blueprint. Names used inside SQL or Kafka follow that system's own convention instead, as real platforms do, so identifiers need no quoting.
 
-| Resource                           | Pattern                                             | Example                                                                      |
-| ---------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Bucket                             | `bkt-<env>-<domain>-<prefix>[-<platform>]-<suffix>` | `bkt-p-pay-raw-k3f9`, `bkt-p-pay-log-airflow-k3f9`, `bkt-d-pay-tfstate-k3f9` |
-| Store user, Polaris principal      | `sa-<description>`                                  | `sa-spark`, `sa-trino`                                                       |
-| Postgres role                      | `sa_<description>`                                  | `sa_debezium`, `sa_airflow`                                                  |
-| Kafka topic                        | `<domain>.<source>.<entity>.v<n>`                   | `pay.cdc.transactions.v1`, `pay.cdc.transactions.v1.dlq`                     |
-| Polaris catalog, Iceberg namespace | domain, data prefix                                 | `pay`; `raw`, `int`, `stg`, `fact`, `dim`, `mart`                            |
-| Iceberg table                      | `<prefix>.<name>` (see "Data prefixes")             | `raw.oltp_payments`, `fact.payment`, `dim.card`                              |
-| Grafana folder                     | readable title                                      | `Payments Streaming`                                                         |
+| Resource                           | Pattern                                         | Example                                                                      |
+| ---------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bucket                             | `bkt-<env>-<bu>-<prefix>[-<platform>]-<suffix>` | `bkt-p-pay-raw-k3f9`, `bkt-p-pay-log-airflow-k3f9`, `bkt-d-pay-tfstate-k3f9` |
+| Store user, Polaris principal      | `sa-<description>`                              | `sa-spark`, `sa-trino`                                                       |
+| Postgres role                      | `sa_<description>`                              | `sa_debezium`, `sa_airflow`                                                  |
+| Kafka topic                        | `<bu>.<source>.<entity>.v<n>`                   | `pay.cdc.transactions.v1`, `pay.cdc.transactions.v1.dlq`                     |
+| Polaris catalog, Iceberg namespace | business unit code, data prefix                 | `pay`; `raw`, `int`, `stg`, `fact`, `dim`, `mart`                            |
+| Iceberg table                      | `<prefix>.<name>` (see "Data prefixes")         | `raw.oltp_payments`, `fact.payment`, `dim.card`                              |
+| Grafana folder                     | readable title                                  | `Payments Streaming`                                                         |
 
+- `<bu>` is the code of the business unit ([glossary](../../GLOSSARY.md)), fixed in the platform config with its name: `pay` (payments). The code is 3 lowercase characters starting with a letter.
+- P0 PR 16 creates two buckets: `bkt-<env>-pay-raw-<suffix>` and `bkt-<env>-pay-exp-site-<suffix>`.
 - The env code is in bucket names only. Catalog, namespace and topic names stay the same in every environment, so dbt models and Flink jobs need no per-environment names.
-- The 4-character suffix is fixed in config, not Terraform's `random_id`: a random suffix would change if state were lost and would break fixtures and the determinism test.
+- The 4-character suffix is fixed in the platform config, not Terraform's `random_id`: a random suffix would change if state were lost and would break fixtures and the determinism test.
 - Env codes in bucket names are possible because no environment copies another's files (see "Environment data").
 
 ## Data prefixes
@@ -311,7 +315,7 @@ The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root comma
 
 - Root bakebook: `ZervFlowFactory`, `PythonSpace`, `MetaBakebook`, `PreCommitSpace`, `LocalMarkdownTrackerFactory`, `SecurityGitHubActionsSpace`, and `GlossaryLayoutFactory` from `bakelib_next`. They write the Steering files, the tracker layout and the managed `ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml` and `security.yml`. `bake lint` also checks every relative link and anchor between the Markdown files, offline.
 - Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. A stage folder can be a nested MetaBakebook.
-- `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store.
+- `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store. Then it creates the platform's missing buckets for `ENV` (see "Platform config").
 - Planned root commands: `e2e` (PR 16), `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
