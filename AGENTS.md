@@ -15,7 +15,7 @@ A batch and streaming data platform for payments that runs in local Docker and f
 - Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
 - Read `docs/agents/steering.md` before editing a Steering file.
 
-- Read `.tracker/active/p0-foundations/spec.md` before working on a P0 ticket.
+- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.
 
 ## Rules
 

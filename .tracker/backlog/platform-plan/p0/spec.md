@@ -1,6 +1,6 @@
 # Spec: P0 Foundations
 
-Status: ready-for-agent
+Status: needs-triage
 
 Source of every decision: the architecture reference, sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets" and "State between runs", and the roadmap, sections "Phases" (P0) and "Facts to check at phase start". The ADRs hold the reasons. Ticket 02 brings these docs into `docs/`.
 

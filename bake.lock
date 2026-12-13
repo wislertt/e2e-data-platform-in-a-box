@@ -57,9 +57,9 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:5548cb48fdf2dea11340c808f7df0c1f3af626a3bd887dc5ce6607138f728d6a"
+hash = "sha256:8fba967f08ac1671998846ffc0563fe51ef3e5d07d6de1fab6401accfecda0b8"
 editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
-editable.pointers = "- Read `.tracker/active/p0-foundations/spec.md` before working on a P0 ticket.\n"
+editable.pointers = "- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.\n"
 editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the business day into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n"
 
 [managed-content."CODING_STANDARDS.md"]
@@ -101,8 +101,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:e2d3ea95f7232f2f7cc6cdabe37eceae5ef75d9bbddd72f724306780fc3e9a5d"
-editable.repo = "| File                                     | Load    | Read by            | Edit when                  |\n| ---------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                              | pointed | Explore            | Navigation, Stale steering |\n| `.tracker/active/p0-foundations/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
+hash = "sha256:4ebf7136e0d3b673dc82fd96078e1cbb784aaf8f4276f9e6fb50ebc7c1cfb002"
+editable.repo = "| File                                     | Load    | Read by            | Edit when                  |\n| ---------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                              | pointed | Explore            | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"

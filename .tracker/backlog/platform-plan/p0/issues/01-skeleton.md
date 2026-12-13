@@ -4,7 +4,7 @@
 
 Blocked by: None (can start immediately)
 
-Status: ready-for-agent
+Status: resolved
 
 - [x] bakefile is pinned to 0.0.105 or later; the root `pyproject.toml` has no platform dependency.
 - [ ] `bake lint --all-tiers` and `bake test` pass locally and in CI.

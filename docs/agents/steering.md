@@ -73,7 +73,7 @@ Load: pushed (in every context), pointed (reached through a pointer), skill (loa
 | `docs/agents/issue-tracker.md`        | pointed | Explore, Implement, Retro                   | Navigation, Stale steering                                         |
 | `docs/agents/triage-labels.md`        | pointed | Explore                                     | Stale steering                                                     |
 
-| File                                     | Load    | Read by            | Edit when                  |
-| ---------------------------------------- | ------- | ------------------ | -------------------------- |
-| `README.md`                              | pointed | Explore            | Navigation, Stale steering |
-| `.tracker/active/p0-foundations/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |
+| File                                        | Load    | Read by            | Edit when                  |
+| ------------------------------------------- | ------- | ------------------ | -------------------------- |
+| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |
+| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |
