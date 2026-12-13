@@ -82,7 +82,7 @@ CI
 Deploy
 
 41. As the developer, I want a PR labelled `deploy-d` to publish the page under `/d/` on the repo's Pages URL, so that I can show a PR's result live.
-42. As the developer, I want adding the label to start the deploy, so that I do not have to push a commit to deploy.
+42. As the developer, I want a rerun of the PR's CI after adding the label to deploy, so that I do not have to push a commit to deploy.
 43. As the developer, I want every push to a labelled PR to redeploy, so that `/d/` follows the PR's latest commit.
 44. As the developer, I want the deploy to replace only the `d` folder on the `gh-pages` branch, so that `n` and `p` can live beside it from PR 10.
 45. As the developer, I want the deploy to keep `gh-pages` as one commit and retry when another deploy moved it, so that the branch does not grow and two deploys do not lose each other.
@@ -144,8 +144,8 @@ Site (stage 5 stub)
 CI
 
 - An e2e workflow, `workflow_call` only, called from `ci.yml` as an additional check job. It runs on `ubuntu-24.04-arm`, needs no secrets, runs the root e2e test (two consecutive logical dates, then a rerun) in one job, and uploads the built site as an artifact.
-- `ci.yml`'s `pull_request` types gain `labeled`, in its editable workflow keys. Because CI cancels a superseded run, adding the label restarts the PR's CI; that is accepted.
-- A deploy workflow, `workflow_call` only, called from `ci.yml` when the PR carries the `deploy-d` label. It needs the e2e job, downloads its artifact and publishes it.
+- `ci.yml`'s `pull_request` types stay `opened`, `synchronize` and `reopened`, without `labeled`, as in the developer's other repos. A `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so a rerun after adding a label sees it; the event payload's labels are frozen at the push.
+- A deploy workflow, `workflow_call` only, called from `ci.yml` when `check-deploy-env-labels` finds the `deploy-d` label. It needs the e2e job, downloads its artifact and publishes it.
 - The repo's CI pattern test is extended for the new workflows.
 
 Deploy

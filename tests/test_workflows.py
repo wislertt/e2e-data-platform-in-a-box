@@ -103,10 +103,22 @@ def test_ci_runs_the_e2e_chain_in_one_arm_job_with_no_secrets_and_uploads_the_si
     )
 
 
-def test_a_push_or_a_new_label_reruns_ci() -> None:
+def test_a_push_reruns_ci_and_a_label_change_does_not() -> None:
     types = load(WORKFLOWS / "ci.yml")["on"]["pull_request"]["types"]
 
-    assert {"synchronize", "labeled"} <= set(types)
+    assert "synchronize" in types
+    assert not {"labeled", "unlabeled"} & set(types)
+
+
+def test_ci_reads_the_deploy_labels_when_it_runs() -> None:
+    job = load(WORKFLOWS / "ci.yml")["jobs"]["check-deploy-env-labels"]
+
+    assert job["uses"].startswith(
+        "wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@"
+    )
+    assert job["with"]["prefix"] == "deploy-"
+    # without it the check falls back to the labels frozen in the event
+    assert job["permissions"]["pull-requests"] == "read"
 
 
 def test_ci_deploys_d_only_with_the_deploy_d_label_and_only_after_e2e_passes() -> None:
@@ -114,8 +126,12 @@ def test_ci_deploys_d_only_with_the_deploy_d_label_and_only_after_e2e_passes() -
     condition = caller["if"]
     needs = caller["needs"]
 
-    assert "e2e" in ([needs] if isinstance(needs, str) else needs)
-    assert "contains(github.event.pull_request.labels.*.name, 'deploy-d')" in condition
+    assert {"e2e", "check-deploy-env-labels"} <= set(
+        [needs] if isinstance(needs, str) else needs
+    )
+    assert "needs.check-deploy-env-labels.outputs.labels" in condition
+    assert "'deploy-d'" in condition
+    assert "github.event.pull_request.labels" not in condition
     # a status function in `if` would run the deploy after a failed or skipped e2e
     for status in ("always()", "failure()", "cancelled()"):
         assert status not in condition

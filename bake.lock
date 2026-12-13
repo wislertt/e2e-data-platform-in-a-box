@@ -14,9 +14,8 @@ editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:7677682224c4d1f9f0d2f16dcafb0b02e88c4ce5c410dbd67105b8dd87f90430"
-editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    deploy-d:\n        needs: e2e\n        if: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-d') }}\n        permissions:\n            contents: write # the deploy job pushes the gh-pages branch\n        uses: $/.github/workflows/deploy.yml\n"
-editable.workflow_keys = "on:\n    pull_request:\n        types: [opened, synchronize, reopened, labeled]\n\npermissions:\n    contents: read\n\nconcurrency:\n    group: ci-caller-${{ github.event.pull_request.number || github.ref }}\n    cancel-in-progress: true\n"
+hash = "sha256:f2ba095d9f414d8ad9741f5c5745b7b430292f3258d2b6750c4b06eb5ac050a0"
+editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    check-deploy-env-labels:\n        name: check-deploy-env-labels\n        permissions:\n            contents: read\n            pull-requests: read # read the deploy labels of the pull request\n        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51\n        with:\n            prefix: \"deploy-\"\n\n    deploy-d:\n        needs: [e2e, check-deploy-env-labels]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the deploy job pushes the gh-pages branch\n        uses: $/.github/workflows/deploy.yml\n"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
