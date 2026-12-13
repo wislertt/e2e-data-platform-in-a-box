@@ -23,6 +23,10 @@ _Avoid_: downstream, client
 **Undercurrent**:
 A concern under generation, producer and consumer alike, such as orchestration, data management, observability, security and the platform itself.
 
+**Business unit**:
+The part of the company that owns a set of data and the resources holding it, identified by a short code that every resource name carries. This repo has one, payments (`pay`).
+_Avoid_: domain, line of business
+
 **Data product**:
 A dataset the producer publishes for consumers, with an owner, a contract and a stated grain.
 _Avoid_: dataset (when the published product is meant)
