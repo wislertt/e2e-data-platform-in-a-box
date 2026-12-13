@@ -8,10 +8,14 @@ Blocked by: 03
 
 **Acceptance:**
 
-- [ ] The e2e test passes locally with Docker running.
+- [x] The e2e test passes locally with Docker running.
 - [ ] The e2e job passes on the PR with no secrets set.
 - [ ] The built site is uploaded as an artifact, built with base `/d/`.
-- [ ] The e2e workflow is `workflow_call` only, and the CI pattern test covers it.
-- [ ] `.tracker/backlog/platform-plan/p0/prs/07-batch-write.md` lists "move e2e behind a label?" under its questions to grill.
-- [ ] `CONTRIBUTING.md` says how to run the e2e test locally.
-- [ ] `bake lint --all-tiers`, `bake test` and `bake foreach test` pass.
+- [x] The e2e workflow is `workflow_call` only, and the CI pattern test covers it.
+- [x] `.tracker/backlog/platform-plan/p0/prs/07-batch-write.md` lists "move e2e behind a label?" under its questions to grill.
+- [x] `CONTRIBUTING.md` says how to run the e2e test locally.
+- [x] `bake lint --all-tiers`, `bake test` and `bake foreach test` pass.
+
+## Comments
+
+- The e2e job and its artifact upload are not verified on a PR: the branch was not pushed. `actionlint` (`bake lint --all-tiers`) passes on `.github/workflows/e2e.yml`, and the local e2e test asserts the page's links start with `/d/`. Status stays `ready-for-agent` until the job passes on the PR.
