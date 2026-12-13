@@ -32,3 +32,4 @@ Blocked by: 16
 - Whether a deploy can run in a CI run that a new push cancels.
 - Whether this is too big and the settings task goes first on its own.
 - Docker Hub pull limits before the mirror exists in PR 12; move PR 12 earlier if they bite.
+- The site's base path. PR 16 builds `d` under `/d/` and `p` under `/`, which fits a custom domain at the Pages root. On `wislertt.github.io/e2e-data-platform-in-a-box/` every absolute link misses the repo folder; PR 16's page only loses its favicon, but PR 09's DuckDB-WASM and Plot assets would 404. Either the base gains the repo name or the settings task sets a custom domain. Decided 2026-12-13: one domain with a folder per env, no subdomain per env, since Pages allows one custom domain per repo.
