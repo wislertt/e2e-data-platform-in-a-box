@@ -23,7 +23,7 @@ dev = [
 
 [tool.deptry]
 # each leaf is its own project and declares its own dependencies
-extend_exclude = ["bakelib_next", "undercurrents"]
+extend_exclude = ["bakelib_next", "producer", "undercurrents"]
 
 [tool.deptry.package_module_name_map]
 bakefile = ["bake", "bakelib"]
@@ -34,7 +34,7 @@ pythonpath = ["."]
 
 [tool.ty.src]
 # each leaf type-checks against its own environment through `bake foreach lint`
-exclude = ["undercurrents"]
+exclude = ["producer", "undercurrents"]
 
 [tool.uv]
 package = false
