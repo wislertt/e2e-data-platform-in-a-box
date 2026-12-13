@@ -31,6 +31,7 @@ from bakelib import (
     ZervFlowFactory,
     params,
 )
+from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
 from object_store import (
     DEFAULT_OBJECT_STORE,
@@ -220,6 +221,13 @@ class RootBakebook(
                 cwd=leaf,
                 env=spawn_env(leaf),
             )
+
+    def _run_foreach(
+        self, name: str, command_args: list[str], options: _ForeachOptions
+    ) -> None:
+        for leaf in CORE_LEAVES + JOB_LEAVES:
+            self._sync_leaf(leaf)
+        super()._run_foreach(name, command_args, options)
 
     def _run_leaf(self, leaf: Path, *args: str) -> None:
         self._sync_leaf(leaf)

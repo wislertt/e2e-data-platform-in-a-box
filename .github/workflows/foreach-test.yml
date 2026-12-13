@@ -32,9 +32,5 @@ jobs:
             - name: setup-path
               run: echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
-            # bake's own first-use sync cannot import a leaf's package in the same process
-            - name: sync-leaves
-              run: git ls-files 'undercurrents/*/pyproject.toml' 'producer/*/pyproject.toml' | xargs -n 1 dirname | xargs -I {} uv sync --frozen --all-groups --all-extras --directory {}
-
             - name: foreach-test
               run: bake foreach test
