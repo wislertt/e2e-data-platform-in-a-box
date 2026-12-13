@@ -4,7 +4,7 @@ Status: needs-triage
 
 Agreed in a grilling session on 2026-12-11, revised the same day after a job market and feasibility review, then for Terraform layout, naming, data prefixes and how `d` and `n` get data from `p`, then P0 in a second grilling (object store, swappable components, branch model, images, secrets). Undecided items are under "Open questions".
 
-Lives in the agent-home wiki until the new repo exists. When the repo is created, this file splits into `README.md`, `docs/reference/architecture.md`, `docs/adr/`, `GLOSSARY.md` and `.tracker/backlog/roadmap/notes.md` (see "Where this plan goes").
+Copied from the agent-home wiki into this repo. PR 02 (`p0/prs/02-docs.md`) splits it into `README.md`, `docs/reference/architecture.md`, `docs/adr/` and `GLOSSARY.md`, and trims this file to the roadmap (see "Where this plan goes"). P0 is planned PR by PR in `p0/spec.md`.
 
 ## Goal
 
@@ -62,7 +62,7 @@ Data contracts sit at the two boundaries: generation to producer (CDC and event 
 ```
 consumer/
    ml/                     Python: Flyte workflows, fraud model training, scoring service, Evidently drift, LanceDB embeddings
-   site/                   TypeScript: Evidence static site + DuckDB-WASM in-browser SQL
+   site/                   TypeScript: Astro static site + DuckDB-WASM in-browser SQL + Observable Plot (ADR 0008)
    text2sql/               Python: Text-to-SQL eval harness
 generation/
    payments-service/       Go: payments API (create, refund, settle) on Postgres, OpenTelemetry, simulator, scenario calendar
@@ -114,11 +114,11 @@ Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for S
 | Catalog and lineage                        | OpenMetadata (OpenLineage in, glossary, PII tags, profiler, MCP)                                     | DataHub (8 containers), Marquez (last release 2024-10)                       |
 | Observability                              | OpenTelemetry, Prometheus, Grafana                                                                   |                                                                              |
 | Platform config                            | Terraform (AWS provider for buckets, Kafka, PostgreSQL, Grafana providers)                           | OpenTofu (cheap to switch later)                                             |
-| Serving                                    | Evidence on GitHub Pages                                                                             | Observable Framework                                                         |
+| Serving                                    | Astro with DuckDB-WASM and Observable Plot on GitHub Pages (ADR 0008)                                | Evidence (classic Evidence froze in February 2026), Observable Framework     |
 
 ### Version matrix
 
-Proposed from the P0 fact check; the spike pins the final set in `images.yaml` (images by digest, plus the Iceberg jars).
+Proposed from the P0 fact check and proved by the spike on `prototype/version-matrix`. Each component's PR pins its own images in `images.yaml` (images by digest, plus the Iceberg jars).
 
 | Component    | Version                                                 |
 | ------------ | ------------------------------------------------------- |
@@ -189,7 +189,7 @@ SSOT test: prefix in {`stg`, `fact`, `dim`}. Everything else is derived and rebu
 
 ### Rules
 
-1. One convention on every surface. The namespace carries the prefix and the table name does not repeat it (`fact.payment`, full name `pay.fact.payment`). Outside the catalog, where there is no namespace (site Parquet, DuckDB, Evidence), the name is `<prefix>__<name>` (`mart__fraud_daily`).
+1. One convention on every surface. The namespace carries the prefix and the table name does not repeat it (`fact.payment`, full name `pay.fact.payment`). Outside the catalog, where there is no namespace (site Parquet, DuckDB, the site), the name is `<prefix>__<name>` (`mart__fraud_daily`).
 2. Closed set. A new prefix joins only with a policy row (retention, writers, readers) that no existing prefix covers. Reuse over invent. `exp` joins because the public site is a real outbound flow.
 3. SSOT by placement, not honour. Only the owning pipeline's principal can write to `stg`, `fact` and `dim` (Polaris grants), so a hand-made table cannot become SSOT. Promotion means rebuilding it as a dbt model through a PR, never renaming it in place.
 4. Every `stg`, `fact` and `dim` table has a dbt model contract, an owner, a description and column descriptions. A CI check fails on any table outside the six namespaces or any SSOT table missing these.
@@ -285,9 +285,9 @@ Record-level failures go to a dead letter, not silently dropped and not failing 
 - Root commands also include `up` and `fixtures`.
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
-    2. Imports only `bake` and `bakelib`, never this repo's code (import-linter enforces it).
+    2. Imports only `bake` and `bakelib`, never this repo's code (a convention; no lint check enforces it).
     3. Its own tests, inside the folder, so they move with it.
-    4. A local package in a uv workspace, imported as `bakelib_next`, so porting is moving the folder and changing the import.
+    4. A leaf with its own `pyproject.toml`, linked from the root by an editable path source (no uv workspace), imported as `bakelib_next`, so porting is moving the folder and changing the import.
     5. A stable module moves to bakefile as its own PR; after the release, it is deleted here and the bakefile pin bumped.
 - Pinned to bakefile 0.0.105 or later, the first release with every class above.
 - Plain commands in the bakebooks first. A Compose, JVM (Gradle) or Terraform Space goes to the bakefile backlog only after the same pattern has repeated here, so this project does not turn into a second one.
@@ -305,7 +305,7 @@ A stage is a group of services that must run at the same time because they talk 
 | 2. batch                    | Spark, Trino, dbt                                                                                                               | `raw`, ECB rates                                            | `stg`, `dim`, `fact`, `mart`, quarantine tables, write-audit-publish results    |
 | 3. catalog                  | OpenMetadata, OpenSearch                                                                                                        | tables, dbt artifacts, lineage events                       | catalog snapshot, profiler and quality results                                  |
 | 4. AI                       | model training, Feast, Ollama                                                                                                   | `fact`, `dim`, `mart`, catalog snapshot                     | new model, drift report, Text-to-SQL scores                                     |
-| 5. observability and site   | Prometheus, Grafana, Evidence                                                                                                   | everything above                                            | dashboards, built site                                                          |
+| 5. observability and site   | Prometheus, Grafana, Astro                                                                                                      | everything above                                            | dashboards, built site                                                          |
 
 - Core services run under every stage: the object store, Polaris and its Postgres, Airflow (from P1). Airflow orchestrates the work inside a stage; `bake` sequences the stages.
 - Memory target: each stage peaks at 8 GB or less (Spark in local mode, one Flink JobManager and TaskManager, single-node Trino, Airflow `LocalExecutor`, capped heaps). A stage over the target splits. P0 measures it.
@@ -458,14 +458,14 @@ GitHub disables scheduled workflows after 60 days without repo activity; accepte
 Each phase ends green in CI and deployed, so the repo is a working portfolio piece if work stops after any phase. Each phase has a cut line: the minimum that counts as done. What is above the cut line and not done by then moves to the next phase or to stretch. Stretch starts only after P3.
 
 - **P0 Foundations:** repo, bakefile setup, Compose, the object store with its backup, Polaris, Terraform `core` with state in the object store, `d`/`n`/`p`, labels and locks, Pages, state store, image mirror. No Airflow yet: `bake` runs the stub jobs.
-    - PR order: (1) boilerplate only: `bakefile.py` and root bakebook, Factories (Steering files, `.tracker/`), lint and pre-commit, a passing empty CI, a stub README; (2) this plan split into the repo docs (see "Where this plan goes"); (3) the spike's result; then the platform skeleton.
-    - Spike, on a `prototype/version-matrix` branch that never merges: Spark writes one Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its result, `images.yaml` and a note on what failed along the way, is PR 3. Flink waits for P2.
-    - Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds an Evidence page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
+    - PR order: one component per PR, each ending with a demo; the list is in `p0/spec.md` ("PRs") with one seed per PR in `p0/prs/`. Each PR pins only the images its own components start.
+    - Spike, done on `prototype/version-matrix` (never merged): Spark wrote one Iceberg table through Polaris onto RustFS with vended credentials, and Trino read it. Flink waits for P2.
+    - Stub chain: stage 2 appends one row per business day to `raw.hello` (Spark writes, Trino reads), stage 5 builds an Astro page with the row count and the last business day. `d` and `n` start from the seed on every deploy (stage 0 arrives in P1); `p` restores its state, adds the day's row and pushes the state back, and runs daily from the P0 milestone.
     - Conformance tests for S3 against RustFS and SeaweedFS, including Terraform locking and STS.
-    - Measure: `bake measure <stage>` brings up every stage's Compose profile with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase re-measures its stage under real load.
+    - Measure: `bake measure <stage>` brings up each stage P0 runs (batch and site) with its real images, idle plus a smoke workload, and writes `measurements/<stage>.json` (peak memory per container, total peak, image disk, duration) to the job summary and an artifact. Over 8 GB fails the job. Each later phase measures its own stage when it builds it, with its own images.
     - `bakelib_next/` starts with the GitHub settings task and the archived-repo check.
     - Cut line: hello site deployed to `d`/`n`/`p` from a staged run with state carried between two runs.
-- **P1 Batch:** Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, Evidence site from `mart`, incremental business days, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time. Cut line: `fact.payment` with its dimensions and one `mart` table on the site, built daily from the chain.
+- **P1 Batch:** Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, site pages from `mart`, incremental business days, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time. Cut line: `fact.payment` with its dimensions and one `mart` table on the site, built daily from the chain.
 - **P2 Streaming:** Flink compatibility check (Flink 2.3 with Polaris and vended credentials) first, then Kafka, Debezium, schema registry, Flink SQL rules, Java card features, Java market connectors, DLQs, pipeline metrics on the site, `--rate` replay, stress run and scale page. Cut line: CDC through Flink rules into Iceberg with a DLQ; the market connector and stress run can slip.
 - **P3 Quality and governance:** datacontract-cli, GX plus write-audit-publish, dbt tests, OpenMetadata, OpenTelemetry and Grafana (Terraform-provisioned), scenario calendar, determinism test, data quality page, masker for `d` with the boundary test. Cut line: write-audit-publish with quarantined days, the data quality page, and the masker.
 - **P4 AI/ML:** model training, Feast, fraud model and real-time scoring, Evidently, embeddings, Text-to-SQL, MCP. Cut line: offline model scored against labels, plus Text-to-SQL eval on the site.
@@ -528,8 +528,8 @@ New repo `wislertt/e2e-data-platform-in-a-box`, public from the first push, clon
 
 - `README.md`: pitch, architecture diagram, "why this language here".
 - `docs/reference/architecture.md`: each part, its role, rejected alternatives.
-- `docs/adr/`: 0001 Iceberg plus Polaris with Trino as warehouse; 0002 Airflow for the platform, Flyte for AI/ML; 0003 ephemeral CI platform with `p`-only state; 0004 staged runs only, with independent deterministic stages; 0005 `n` replicated and `d` masked from `p`, sources only, downstream rebuilt per environment; 0006 data prefixes (`raw`, `int`, `stg`, `fact`, `dim`, `mart`) on every surface, SSOT by placement, Kimball gold; 0007 swappable components behind protocol seams, one primary option produces fixtures.
+- `docs/adr/`: 0001 Iceberg plus Polaris with Trino as warehouse; 0002 Airflow for the platform, Flyte for AI/ML; 0003 ephemeral CI platform with `p`-only state; 0004 staged runs only, with independent deterministic stages; 0005 `n` replicated and `d` masked from `p`, sources only, downstream rebuilt per environment; 0006 data prefixes (`raw`, `int`, `stg`, `fact`, `dim`, `mart`) on every surface, SSOT by placement, Kimball gold; 0007 swappable components behind protocol seams, one primary option produces fixtures; 0008 Astro with DuckDB-WASM and Observable Plot for the site, with its research in `docs/research/site-tool.md`.
 - `GLOSSARY.md`: domain terms only (generation, producer, consumer, undercurrent, data product, business day, payment, refund, settlement, card, merchant, fraud label, fraud rule, fraud score, scenario, scenario calendar, external feed, degraded source, dead letter, quarantined day, sensitive data boundary, replicator, masker, stress run).
-- `.tracker/backlog/roadmap/notes.md`: phases, exit criteria, stretch list, facts to check.
+- This file, `.tracker/backlog/platform-plan/notes.md`, trimmed to the roadmap: phases, exit criteria, stretch list, facts to check, open questions. No separate roadmap doc.
 
 Wiki: `00-gtd/01-action-support/e2e-data-platform-in-a-box/` with a note linking to the repo docs and a `todo.md`, plus the index entry.

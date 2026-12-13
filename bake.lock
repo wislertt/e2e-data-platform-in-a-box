@@ -101,8 +101,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:4ebf7136e0d3b673dc82fd96078e1cbb784aaf8f4276f9e6fb50ebc7c1cfb002"
-editable.repo = "| File                                     | Load    | Read by            | Edit when                  |\n| ---------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                              | pointed | Explore            | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
+hash = "sha256:23cc9bd3075bbb244697867d726766792f80fae9f4ad104deea5cd6bc2531ab5"
+editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"

@@ -2,9 +2,33 @@
 
 Status: needs-triage
 
-Source of every decision: the architecture reference, sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets" and "State between runs", and the roadmap, sections "Phases" (P0) and "Facts to check at phase start". The ADRs hold the reasons. Ticket 02 brings these docs into `docs/`.
+Source of every decision: the plan in `../notes.md`, sections "Platform config", "Swappable components", "Images", "Branches and deploys", "Secrets", "State between runs", "Phases" (P0) and "Facts to check at phase start". The ADRs on `p0-foundations` hold the reasons. PR 02 brings these docs into `docs/`.
 
-A first pass built all of P0 in one branch, `p0-foundations`, kept on GitHub as the reference. It was too big to review, so P0 restarts from `develop` in small PRs, one ticket each, porting and trimming files from that branch rather than rewriting them.
+A first pass built all of P0 in one branch, `p0-foundations`, kept on GitHub as the reference. It was too big to review, so P0 restarts from `develop` in small PRs, porting and trimming files from that branch rather than rewriting them.
+
+## PRs
+
+One seed per PR in `prs/`. Each adds about one component, pins only the images its own components start, and ends with a demo. Before a PR starts, `/grill-with-docs` on its seed, then `/to-spec` into `.tracker/active/<branch-slug>/`; the spec absorbs the seed and the seed file is deleted (see `docs/agents/issue-tracker.md`). The table stays as the P0 map.
+
+| PR                              | Adds                                                   | Demo                                             | Blocked by |
+| ------------------------------- | ------------------------------------------------------ | ------------------------------------------------ | ---------- |
+| 01 Skeleton (merged)            | bake tooling, CI, tracker, `bakelib_next`              | lint and tests pass in CI                        | none       |
+| 02 Docs                         | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01         |
+| 03 Object store                 | RustFS, the component shape, the versions file         | S3 contract tests pass                           | 01         |
+| 04 Terraform core               | buckets, state in the store with locking               | a second `bake up` plans nothing                 | 03         |
+| 05 Catalog                      | Postgres and Polaris, catalog `pay` (static store key) | a table round-trips through Polaris              | 04         |
+| 06 Scoped credentials           | store IAM and STS, Polaris credential vending          | a write outside the table's location is refused  | 05         |
+| 07 Batch write                  | stage 2 entry point, Spark job                         | the day's row is in `raw.hello`                  | 06         |
+| 08 Query                        | Trino                                                  | Trino reads the row back                         | 07         |
+| 09 Site                         | export and Astro site                                  | the site shows row count and last day, locally   | 08         |
+| 10 Deploy                       | env set, settings task, labels and locks, Pages        | `deploy-d` deploys `d`; `main` deploys all three | 09         |
+| 11 State store                  | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10         |
+| 12 Image upkeep                 | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03         |
+| 13 Backup store                 | SeaweedFS adapter, compat job                          | the same conformance tests run on SeaweedFS      | 08         |
+| 14 Measure                      | `bake measure`, 8 GB budget                            | a report per P0 stage                            | 09         |
+| 15 Daily schedule and milestone | daily `p` run, P0 squash to `main`                     | the schedule publishes the site                  | 11         |
+
+The user stories and decisions below describe P0 as a whole; each PR seed says which part it delivers.
 
 ## Problem Statement
 
@@ -16,8 +40,8 @@ Today none of that exists. The tools I planned around have already moved under m
 
 P0 delivers a working, deployed skeleton with a tiny but real data flow through it.
 
-- The repo starts from bakefile's conventions: Steering files, the local `.tracker/`, lint, a CI that passes, and the plan split into the repo's own docs (README, architecture, ADRs, glossary, roadmap).
-- A throwaway spike proves one version matrix: Spark writes an Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its only output on the main line is a pinned versions file.
+- The repo starts from bakefile's conventions: Steering files, the local `.tracker/`, lint, a CI that passes, and the plan split into the repo's own docs (README, architecture, ADRs, glossary), with `../notes.md` as the roadmap.
+- A throwaway spike (done, on `prototype/version-matrix`) proved one version matrix: Spark writes an Iceberg table through Polaris onto RustFS with vended credentials, and Trino reads it. Its only output on the main line is the pinned versions, added image by image as each component lands.
 - The platform core comes up from one command: the object store, Polaris with its Postgres, Terraform `core`, and the setup steps for store users and Polaris catalog, namespaces, principals and grants.
 - A stub chain of two stages runs one business day: stage 2 appends one row to `raw.hello`, stage 5 builds a site page showing the row count and the last business day. Run it on two business days and the page shows two rows.
 - The same staged run works locally and in CI, deploys to `d`, `n` and `p` through PR labels and milestone pushes, and `p` keeps its state across days as a protected release asset.
@@ -31,9 +55,9 @@ The P0 milestone is reached at the cut line: the hello site deployed to `d`, `n`
 Repo and ways of working
 
 1. As the developer, I want the repo created public from the first push, so that free Actions and Pages work from day one.
-2. As the developer, I want P0 delivered in small PRs, one ticket each, the first holding only repo boilerplate (bakefile root bakebook, Factories, lint, pre-commit, a passing CI, a stub README), so that I can review every PR in one sitting.
+2. As the developer, I want P0 delivered in small PRs, each adding about one component and ending with a demo, the first holding only repo boilerplate (bakefile root bakebook, Factories, lint, pre-commit, a passing CI, a stub README), so that I can review every PR in one sitting.
 3. As the developer, I want bakefile's Factories to write the Steering files and the `.tracker/` layout, so that agents working in this repo follow the same conventions as my other repos.
-4. As the developer, I want the plan split into the README, an architecture reference, ADRs 0001 to 0007, a glossary and roadmap notes in the second PR, so that specs and tickets point at repo docs instead of a wiki file.
+4. As the developer, I want the plan split into the README, an architecture reference, ADRs 0001 to 0008 and a glossary in the second PR, with the backlog notes kept as the roadmap, so that specs and tickets point at repo docs instead of a wiki file.
 5. As an agent working in the repo, I want the glossary to hold the domain terms (business day, payment, data product, sensitive data boundary and the rest), so that I use the project's words in code, tickets and docs.
 6. As the developer, I want `main` to hold only milestones, with feature branches merged into `develop`, so that `main`'s history reads as one commit per phase.
 7. As the developer, I want `develop` deleted and recreated from `main` after each milestone, so that the two branches never need syncing.
@@ -120,7 +144,7 @@ Measurement
 58. As the developer, I want a measure command that brings up a stage's Compose profile with its real images, idle and with a smoke workload, so that each stage's footprint is known before its pipelines exist.
 59. As the developer, I want the measurement written as JSON (peak memory per container, total peak, image disk, duration) and posted to the job summary, so that results are comparable over time and visible in CI.
 60. As the developer, I want a stage over 8 GB to fail the job, so that the runner budget is enforced, not just written down.
-61. As the developer, I want every stage profile measured in P0, including the ones with no pipelines yet, so that a stage that must split is known before work goes into it.
+61. As the developer, I want every stage P0 runs measured, and each later phase to measure its own stage when it builds it, so that a stage that must split is known before its pipelines grow.
 
 Dependency health and secrets
 
@@ -134,7 +158,7 @@ Dependency health and secrets
 Repo
 
 - Repo `wislertt/e2e-data-platform-in-a-box`, public, tracker in `.tracker/` (bakefile's local markdown tracker).
-- PR order follows the tickets: (01) boilerplate only; (02) the plan split into the repo docs; (03) the pinned images, the mirror and Renovate; (04 to 08) the platform core one component per PR, the first (RustFS) also setting up each component's CI and the deploy to `d`, `n` and `p`; then the stages, state, the backup store, measurement, dependency health and the milestone deploy.
+- PR order: see "PRs" above. Each PR pins only the images its own components start; the mirror and Renovate come once there are images worth keeping current.
 - One leaf, one repo: each Python leaf has its own `pyproject.toml`; the root links them with `[tool.uv.sources]` path sources (`editable = true`), no uv workspace. A component's leaf folder holds its sub bakebook, its Compose service and its tests.
 - CI follows one pattern: only `ci.yml` (pull requests) and `cd.yml` (push to `main`, dispatch, schedules) start work, plus `semantic-pull-request.yml` and `security.yml`; every other workflow is `workflow_call` only. CI cancels a superseded run; CD never cancels.
 - Branch model: `main` holds milestones only. `develop` branches from `main`; features branch from `develop` and squash-merge into it. At the P0 cut line, `develop` squash-merges into `main` (first real release `v0.1.0`), is deleted and recreated from `main`.
@@ -168,7 +192,7 @@ Platform core
 Stub chain
 
 - Stage 2 stub: a Spark job appends one row per business day to `raw.hello` (with `_business_date`, `_loaded_at`, `_source`), idempotent for a re-run of the same day; Trino reads the table back and the stage fails if the read disagrees.
-- Stage 5 stub: an Astro page (ticket 10) built from an export of `raw.hello` (row count, last business day), exported as `exp` data and deployed to Pages.
+- Stage 5 stub: an Astro page (ADR 0008) built from an export of `raw.hello` (row count, last business day), exported as `exp` data and deployed to Pages.
 - The business day is passed in. A missed day is caught up one day at a time on the next run.
 
 State and deploys
@@ -179,7 +203,7 @@ State and deploys
 
 Measurement
 
-- `bake measure <stage>` samples container stats and disk while the profile runs idle plus a smoke workload; writes one JSON file per stage and a job summary table; fails when the total peak exceeds 8 GB.
+- `bake measure <stage>` samples container stats and disk while the profile runs idle plus a smoke workload; writes one JSON file per stage and a job summary table; fails when the total peak exceeds 8 GB. P0 measures only the stages it runs.
 
 Dependency health and secrets
 
@@ -206,11 +230,11 @@ Dependency health and secrets
 - Fixtures and the determinism test (P1 and P3).
 - Secrets management through Bitwarden (bakefile backlog item).
 - The history rewrite (revisit at the end of P4).
-- Real-load measurement of stages 1, 3 and 4 (each phase re-measures its own stage).
+- Measuring stages 1, 3 and 4, and pinning their images (each phase measures its own stage when it builds it).
 
 ## Further Notes
 
 - Facts still open for P0, to settle during the spike or conformance work: GHCR packages pushed by the mirror are public; RustFS and SeaweedFS refuse a second conditional PUT, so Terraform locking works; SeaweedFS STS with its advanced IAM config (one Polaris blog post says it has none); RustFS's admin API for users and policies; Spark 4.1 with Polaris.
 - If RustFS fails a must-pass conformance item, swap the primary to SeaweedFS rather than add product-specific workarounds; that is what the swappable design is for.
 - `deploy-p` is a speed-up for early work and is removed once things settle; `p`'s state protection does not depend on it.
-- The version spike is done: `prototype/version-matrix` (local, never merged) proved the matrix, and the pinned versions file reaches the main line in ticket 03.
+- The version spike is done: `prototype/version-matrix` (local, never merged) proved the matrix, and its pinned versions reach the main line image by image, starting in PR 03.
