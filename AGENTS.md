@@ -1,0 +1,32 @@
+<!-- managed by bakefile; run `bake mc view <path>` to see what you may edit -->
+
+# AGENTS.md
+
+A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.
+
+## Commands
+
+- Quick automated checks (before you commit): `bake lint`.
+- Automated checks (before you open a pull request): `bake lint --all-tiers`, then `bake test`.
+- Read `CONTRIBUTING.md` before running any other command.
+
+## Read before
+
+- Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
+- Read `docs/agents/steering.md` before editing a Steering file.
+
+- Read `.tracker/active/p0-foundations/spec.md` before working on a P0 ticket.
+
+## Rules
+
+- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.
+- Pass the business day into a job as input; never read the wall clock in pipeline logic.
+- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.
+
+## Agent skills
+
+- **Issue tracker**: markdown files in `.tracker/` (committed), not `.scratch/`. Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket.
+- **Triage labels**: canonical names, unchanged. Read `docs/agents/triage-labels.md` before labelling a ticket.
+- **Domain docs**: single-context. Read `docs/agents/domain.md` before naming a new class, command, option or step, or exploring code.
+- **Debrief**: write one after every Implement, Automated review and review-fix run, before opening a PR or resolving a ticket. Read `docs/agents/debrief.md` before writing it.
+- **Retro**: read "Running a retro" in `docs/agents/steering.md` before a retro; it replaces a skill's own retro steps.
