@@ -289,6 +289,7 @@ dependencies = [
     { name = "bakefile", extra = ["lib"] },
     { name = "bakelib-next" },
     { name = "object-store" },
+    { name = "typer" },
 ]
 
 [package.dev-dependencies]
@@ -305,6 +306,7 @@ requires-dist = [
     { name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" },
     { name = "bakelib-next", editable = "bakelib_next" },
     { name = "object-store", editable = "undercurrents/platform/object-store" },
+    { name = "typer", specifier = ">=0.29.3" },
 ]
 
 [package.metadata.requires-dev]

@@ -1,8 +1,22 @@
+import subprocess
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from datetime import UTC, date, datetime
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
-from typing import Unpack
+from typing import Annotated, Unpack
 
-from bake import Step, SteppedOptions, Steps, command, spawn_env, stepped_command
+import typer
+from bake import (
+    Step,
+    SteppedOptions,
+    Steps,
+    command,
+    console,
+    spawn_env,
+    stepped_command,
+)
 from bakelib import (
     CiStep,
     ForeachCommand,
@@ -18,12 +32,60 @@ from bakelib import (
     params,
 )
 from bakelib.spaces.github_actions import ZERV_FLOW
-from object_store import Env, current_project, project_down_command
+from object_store import (
+    DEFAULT_OBJECT_STORE,
+    Compose,
+    Env,
+    aws_config_path,
+    current_project,
+    get_store,
+    project_down_command,
+)
+from object_store.naming import Bucket, bucket_name, load_platform_config
+from object_store.store import S3_SERVICE
 
 from bakelib_next import GlossaryLayoutFactory
 
 OBJECT_STORE_LEAF = Path("undercurrents/platform/object-store")
 CORE_LEAVES = [OBJECT_STORE_LEAF]
+BATCH_INGEST_LEAF = Path("producer/1-ingestion/batch-ingest")
+JOB_LEAVES = [BATCH_INGEST_LEAF]
+
+
+class Stage(StrEnum):
+    """A stage of `bake e2e`, named `<number>-<short name>`; members are in number order."""
+
+    batch = "2-batch"
+
+
+def stages_to_run(stage: Stage | None) -> list[Stage]:
+    return [stage] if stage else list(Stage)
+
+
+@contextmanager
+def core_started_if_down(
+    running: bool, up: Callable[[], object], down: Callable[[], object]
+) -> Generator[None]:
+    """Start the core when it is not `running`, and stop it afterwards only then."""
+    if running:
+        yield
+        return
+    up()
+    try:
+        yield
+    finally:
+        down()
+
+
+def core_running(project: str) -> bool:
+    result = subprocess.run(
+        ["docker", "compose", "--project-name", project, "ps"]
+        + ["--status", "running", "--services"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return S3_SERVICE in result.stdout.split()
 
 
 class RootBakebook(
@@ -40,6 +102,8 @@ class RootBakebook(
     zerv_flow = ZERV_FLOW
     env: Env = "d"
     compose_project_name: str = ""
+    object_store: str = DEFAULT_OBJECT_STORE
+    local_aws_config: str = ""
 
     @stepped_command(help="Start the core of the platform and wait until it is healthy")
     def up(self, **_: Unpack[SteppedOptions]) -> Steps[Step]:
@@ -56,10 +120,63 @@ class RootBakebook(
     @command()
     def down(self, volumes: bool = False) -> None:
         """Stop the core's shared Compose project; with --volumes also delete its data."""
-        project = current_project(
+        self.ctx.run(project_down_command(self._project(), volumes))
+
+    @command()
+    def e2e(
+        self,
+        logical_date: Annotated[
+            str, typer.Option(help="The logical date to run, as YYYY-MM-DD")
+        ],
+        stage: Annotated[
+            Stage | None,
+            typer.Argument(help="Run only this stage (default: every stage)"),
+        ] = None,
+    ) -> None:
+        """Run the stages for one logical date, starting the core first if it is down and stopping it again only then."""
+        # the run's one wall clock read, passed into every job as `_loaded_at`
+        loaded_at = datetime.now(UTC)
+        try:
+            day = date.fromisoformat(logical_date)
+        except ValueError as error:
+            console.error(f"--logical-date: {error}", markup=False)
+            raise typer.Exit(1) from error
+        project = self._project()
+        with core_started_if_down(
+            core_running(project),
+            up=lambda: self.ctx.run(["bake", "up"]),
+            down=lambda: self.down(volumes=False),
+        ):
+            for each in stages_to_run(stage):
+                console.echo(f"stage {each.value}", highlight=False)
+                self._run_stage(each, day, loaded_at, project)
+
+    def _run_stage(
+        self, stage: Stage, day: date, loaded_at: datetime, project: str
+    ) -> None:
+        config = load_platform_config()
+        endpoint = (
+            f"http://{Compose(project, get_store(self.object_store)).s3_address()}"
+        )
+        match stage:
+            case Stage.batch:
+                self._run_leaf(
+                    BATCH_INGEST_LEAF,
+                    "write-hello",
+                    "--logical-date",
+                    day.isoformat(),
+                    "--loaded-at",
+                    loaded_at.isoformat(),
+                    "--raw-bucket",
+                    bucket_name(self.env, Bucket("raw"), config),
+                    "--s3-endpoint",
+                    endpoint,
+                )
+
+    def _project(self) -> str:
+        return current_project(
             self.env, Path(__file__).parent, self.compose_project_name
         )
-        self.ctx.run(project_down_command(project, volumes))
 
     @command()
     def console(self) -> None:
@@ -74,8 +191,14 @@ class RootBakebook(
                 cwd=leaf,
                 env=spawn_env(leaf),
             )
+        aws_config = str(aws_config_path(Path(__file__).parent, self.local_aws_config))
         self.ctx.run(
-            ["bake", "-C", str(leaf), *args], env=spawn_env(leaf, prepend_venv=True)
+            ["bake", "-C", str(leaf), *args],
+            env=spawn_env(leaf, prepend_venv=True)
+            | {
+                "AWS_CONFIG_FILE": aws_config,
+                "AWS_SHARED_CREDENTIALS_FILE": aws_config,
+            },
         )
 
     def test(self, durations: params.DurationsOption = None) -> None:
@@ -110,6 +233,6 @@ class RootBakebook(
 
 
 bakebook = RootBakebook(
-    sub_bakebooks=list(map(str, CORE_LEAVES)),
+    sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
     foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
 )
