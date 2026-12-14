@@ -1,6 +1,6 @@
 # 04: E2e test in CI on every PR
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 03
 
@@ -9,8 +9,8 @@ Blocked by: 03
 **Acceptance:**
 
 - [x] The e2e test passes locally with Docker running.
-- [ ] The e2e job passes on the PR with no secrets set.
-- [ ] The built site is uploaded as an artifact, built with base `/d/`.
+- [x] The e2e job passes on the PR with no secrets set.
+- [x] The built site is uploaded as an artifact, built with base `/d/`.
 - [x] The e2e workflow is `workflow_call` only, and the CI pattern test covers it.
 - [x] `.tracker/backlog/platform-plan/p0/prs/07-batch-write.md` lists "move e2e behind a label?" under its questions to grill.
 - [x] `CONTRIBUTING.md` says how to run the e2e test locally.
@@ -19,3 +19,4 @@ Blocked by: 03
 ## Comments
 
 - The e2e job and its artifact upload are not verified on a PR: the branch was not pushed. `actionlint` (`bake lint --all-tiers`) passes on `.github/workflows/e2e.yml`, and the local e2e test asserts the page's links start with `/d/`. Status stays `ready-for-agent` until the job passes on the PR.
+- 2026-12-14: verified on PR 6. The e2e job passed in CI runs 49114517703 and 49188050209 with no secrets set; each uploaded the `site-d` artifact, whose `index.html` links `/d/favicon.svg`. Resolved.
