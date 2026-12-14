@@ -1,0 +1,9 @@
+# The business unit and bucket suffix in every resource name, and the platform's buckets.
+business_unit:
+    code: pay
+    name: payments
+bucket_suffix: k3f9
+buckets:
+    - prefix: raw
+    - prefix: exp
+      platform: site

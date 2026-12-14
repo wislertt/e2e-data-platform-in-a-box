@@ -14,6 +14,7 @@ from object_store.store import (
 )
 
 Env = Literal["d", "n", "p"]
+IN_NETWORK_S3_ENDPOINT = f"http://{S3_SERVICE}:{S3_CONTAINER_PORT}"
 
 
 def project_name(env: Env, worktree: Path) -> str:
@@ -48,6 +49,23 @@ def project_down_command(project: str, volumes: bool) -> list[str]:
         "down",
         *(["--volumes"] if volumes else []),
     ]
+
+
+def project_network(project: str) -> str:
+    """The Docker network of `project`, on which containers reach the store at `IN_NETWORK_S3_ENDPOINT`."""
+    return f"{project}_default"
+
+
+def store_running(project: str) -> bool:
+    """Whether the object store's service is running in `project`."""
+    result = subprocess.run(
+        ["docker", "compose", "--project-name", project, "ps"]
+        + ["--status", "running", "--services"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return S3_SERVICE in result.stdout.split()
 
 
 @dataclass(frozen=True)

@@ -391,13 +391,13 @@ name = "object-store"
 version = "0.0.0"
 source = { editable = "." }
 dependencies = [
+    { name = "boto3" },
     { name = "pyyaml" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "bakefile", extra = ["lib"] },
-    { name = "boto3" },
     { name = "deptry" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -405,12 +405,14 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pyyaml", specifier = ">=6.0.3" }]
+requires-dist = [
+    { name = "boto3", specifier = ">=1.40.0" },
+    { name = "pyyaml", specifier = ">=6.0.3" },
+]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "bakefile", extras = ["lib"], specifier = ">=0.0.105" },
-    { name = "boto3", specifier = ">=1.40.0" },
     { name = "deptry", specifier = ">=0.24.0" },
     { name = "pytest", specifier = ">=9.0.2" },
     { name = "pytest-cov", specifier = ">=7.0.0" },

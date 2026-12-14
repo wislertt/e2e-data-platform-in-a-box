@@ -1,0 +1,5 @@
+.astro/
+.npm-cache/
+build/
+dist/
+node_modules/

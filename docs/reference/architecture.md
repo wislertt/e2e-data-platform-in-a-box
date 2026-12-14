@@ -1,6 +1,6 @@
 # Architecture
 
-What exists today: the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next` (P0 PR 01), and the object store with its pinned images, started and stopped by `bake up` and `bake down` (P0 PR 03). Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
+What exists today comes from three PRs. P0 PR 01 built the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next`. P0 PR 03 built the object store with its pinned images, started and stopped by `bake up` and `bake down`. P0 PR 16 built the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, the site leaf's export and page, `bake e2e` with stages `2-batch` and `5-site`, the e2e CI job, and the `deploy-d` label that publishes the page to Pages under `/d/`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
 How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
@@ -51,7 +51,7 @@ Built in P3. The simulator plans dated scenarios. The daily `p` run meets them i
 
 ## Layout
 
-Planned: each folder below arrives with the first PR that puts a component in it. Today the root holds the root bakebook, the `bakelib_next/` leaf and one leaf under `undercurrents/platform/`: `object-store/` (one subfolder per option, and its own pin file).
+Planned: each folder below arrives with the first PR that puts a component in it. Today the root holds the root bakebook, the `bakelib_next/` leaf, one leaf under `undercurrents/platform/`: `object-store/` (one subfolder per option, and its own pin file), one under `producer/1-ingestion/`: `batch-ingest/` (the hello writer, a stub for stage `2-batch`), and one under `consumer/`: `site/` (the export and the Astro page, a stub for stage `5-site`).
 
 The top level splits by ownership, using the lifecycle and undercurrents of _Fundamentals of Data Engineering_ (Reis and Housley): generation, producer, consumer and undercurrents, as the [glossary](../../GLOSSARY.md) defines them.
 
@@ -60,6 +60,7 @@ Each leaf folder stands for one repo in a real data platform: one owning team, o
 - A Python leaf is its own project, with its own `pyproject.toml`, lockfile and environment; there is no uv workspace. `bakelib_next/` already works this way.
 - It uses another leaf's code only as a declared dependency, through a path source under `[tool.uv.sources]`, for example `data-kit = { path = "../data-kit", editable = true }`. Never through `sys.path`, `pythonpath` or a relative import.
 - Leaves that are not Python depend on each other only through data contracts (tables, topics, APIs).
+- A leaf that is not Python still has a `bakefile.py`, with no `pyproject.toml`: bake runs it in the root's environment, and its commands run the leaf's own toolchain in that toolchain's pinned image. `consumer/site/` runs `npm` in the official Node image, so no Node goes into `mise.toml`.
 
 No numbers at the top level. Inside `producer/`, numbers give the real order (ingestion, transformation, serving), which alphabetical sorting would scramble. A `storage/` folder is added only when it has content of its own: buckets and topics are Terraform in the platform (see "Platform config"), and table definitions live with the job that writes them.
 
@@ -70,13 +71,13 @@ One language per component, each where it fits best; the README has a "why this 
 ```
 consumer/
    ml/                     Python: Flyte workflows, fraud model training, scoring service, Evidently drift, LanceDB embeddings
-   site/                   TypeScript: Astro static site, DuckDB-WASM in-browser SQL, Observable Plot charts
+   site/                   TypeScript: Astro static site, DuckDB-WASM in-browser SQL, Observable Plot charts (exists: the export and the page stub)
    text2sql/               Python: Text-to-SQL eval harness
 generation/
    payments-service/       Go: payments API (create, refund, settle) on Postgres, OpenTelemetry, simulator, scenario calendar
 producer/
    1-ingestion/
-      batch-ingest/        Python: Spark, ECB to raw Iceberg
+      batch-ingest/        Python: Spark, ECB to raw Iceberg (exists: the hello writer stub)
       cdc/                 Debezium connector config, schema registry
       market-connectors/   Java (Gradle): Coinbase/Kraken WebSocket to Kafka
    2-transformation/
@@ -98,7 +99,8 @@ bakelib_next/              Python: generic bake code meant to port to bakefile's
 
 - Flyte lives with the ML team in `consumer/`, folder `ml/`; Airflow in `undercurrents/` drives the platform.
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
-- Spin-up order: platform, generation, producer 1, 2, 3, consumer. `bake e2e` encodes it.
+- Spin-up order: platform, generation, producer 1, 2, 3, consumer. The stage numbers of `bake e2e` encode it.
+- A stage has no folder. Each producer or consumer job lives in its owner's leaf, and a stage is an entry in the root `bake e2e`'s stage list that names the leaf commands it runs. Where a stage's Compose profile lives is decided in PR 07, the first stage with services of its own.
 - Security holds only the secrets list (PR 10) at first; CI scanning is the managed security workflow, which exists. The rest has no folder yet: pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
 
 Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs); Rust (absent from data engineering postings, and Java covers the connector).
@@ -149,6 +151,8 @@ Proved by the version spike on `backup/prototype/version-matrix` (a branch that 
 
 Terraform `core` is built in P0 PR 04 (buckets) and PR 05 (Postgres roles); the streaming project in P2; the observability project in P3.
 
+Until PR 04, the object store leaf's `up` creates the platform's buckets for the current `ENV` with plain S3 calls, and leaves existing buckets and their objects alone (P0 PR 16). The buckets it creates, the business unit and the bucket suffix are in one committed config, `undercurrents/platform/object-store/src/object_store/platform.yaml`, and one name builder in the same package (`object_store.naming`) turns them into names. PR 04 moves the bucket creation to Terraform `core`, which reads the same config.
+
 Compose starts the containers; Terraform creates what lives inside them once they are up.
 
 | Project                            | Applied in                  | Creates                                                                                                                               |
@@ -166,22 +170,24 @@ Compose starts the containers; Terraform creates what lives inside them once the
 
 ## Naming
 
-Built with each resource: buckets in P0 PR 04, the catalog, namespaces and principals in PRs 05 and 06, topics in P2, Grafana folders in P3.
+Built with each resource: buckets in P0 PR 16 (created by the object store leaf's `up`, moved to Terraform in PR 04), the catalog, namespaces and principals in PRs 05 and 06, topics in P2, Grafana folders in P3.
 
 Infrastructure names follow `<resource-type>-<env-code>-<description>` from Google's Security Foundations Blueprint. Names used inside SQL or Kafka follow that system's own convention instead, as real platforms do, so identifiers need no quoting.
 
-| Resource                           | Pattern                                             | Example                                                                      |
-| ---------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Bucket                             | `bkt-<env>-<domain>-<prefix>[-<platform>]-<suffix>` | `bkt-p-pay-raw-k3f9`, `bkt-p-pay-log-airflow-k3f9`, `bkt-d-pay-tfstate-k3f9` |
-| Store user, Polaris principal      | `sa-<description>`                                  | `sa-spark`, `sa-trino`                                                       |
-| Postgres role                      | `sa_<description>`                                  | `sa_debezium`, `sa_airflow`                                                  |
-| Kafka topic                        | `<domain>.<source>.<entity>.v<n>`                   | `pay.cdc.transactions.v1`, `pay.cdc.transactions.v1.dlq`                     |
-| Polaris catalog, Iceberg namespace | domain, data prefix                                 | `pay`; `raw`, `int`, `stg`, `fact`, `dim`, `mart`                            |
-| Iceberg table                      | `<prefix>.<name>` (see "Data prefixes")             | `raw.oltp_payments`, `fact.payment`, `dim.card`                              |
-| Grafana folder                     | readable title                                      | `Payments Streaming`                                                         |
+| Resource                           | Pattern                                         | Example                                                                      |
+| ---------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------- |
+| Bucket                             | `bkt-<env>-<bu>-<prefix>[-<platform>]-<suffix>` | `bkt-p-pay-raw-k3f9`, `bkt-p-pay-log-airflow-k3f9`, `bkt-d-pay-tfstate-k3f9` |
+| Store user, Polaris principal      | `sa-<description>`                              | `sa-spark`, `sa-trino`                                                       |
+| Postgres role                      | `sa_<description>`                              | `sa_debezium`, `sa_airflow`                                                  |
+| Kafka topic                        | `<bu>.<source>.<entity>.v<n>`                   | `pay.cdc.transactions.v1`, `pay.cdc.transactions.v1.dlq`                     |
+| Polaris catalog, Iceberg namespace | business unit code, data prefix                 | `pay`; `raw`, `int`, `stg`, `fact`, `dim`, `mart`                            |
+| Iceberg table                      | `<prefix>.<name>` (see "Data prefixes")         | `raw.oltp_payments`, `fact.payment`, `dim.card`                              |
+| Grafana folder                     | readable title                                  | `Payments Streaming`                                                         |
 
+- `<bu>` is the code of the business unit ([glossary](../../GLOSSARY.md)), fixed in the platform config with its name: `pay` (payments). The code is 3 lowercase characters starting with a letter.
+- P0 PR 16 creates two buckets: `bkt-<env>-pay-raw-<suffix>` and `bkt-<env>-pay-exp-site-<suffix>`.
 - The env code is in bucket names only. Catalog, namespace and topic names stay the same in every environment, so dbt models and Flink jobs need no per-environment names.
-- The 4-character suffix is fixed in config, not Terraform's `random_id`: a random suffix would change if state were lost and would break fixtures and the determinism test.
+- The 4-character suffix is fixed in the platform config, not Terraform's `random_id`: a random suffix would change if state were lost and would break fixtures and the determinism test.
 - Env codes in bucket names are possible because no environment copies another's files (see "Environment data").
 
 ## Data prefixes
@@ -307,12 +313,15 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
 
 ## bake
 
-The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03); every other root command is planned, built in the PR named beside it.
+The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03) and `e2e` and `publish-site` (P0 PR 16); every other root command is planned, built in the PR named beside it.
 
 - Root bakebook: `ZervFlowFactory`, `PythonSpace`, `MetaBakebook`, `PreCommitSpace`, `LocalMarkdownTrackerFactory`, `SecurityGitHubActionsSpace`, and `GlossaryLayoutFactory` from `bakelib_next`. They write the Steering files, the tracker layout and the managed `ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml` and `security.yml`. `bake lint` also checks every relative link and anchor between the Markdown files, offline.
-- Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. A stage folder can be a nested MetaBakebook.
-- `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store.
-- Planned root commands: `e2e` (PR 16), `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. Before `bake foreach` and before `e2e` calls a leaf, the root bakebook runs `uv sync` in each Python leaf that has no `.venv` yet: without one, `uv python find` walks up to the root's `.venv`, and bake loads the leaf's bakefile there, where the leaf's own package is missing. A leaf that runs jobs but is not core (`producer/1-ingestion/batch-ingest`, `consumer/site`) is listed in `sub_bakebooks` as one of `JOB_LEAVES`, not in `CORE_LEAVES`.
+- The site leaf's `lint` (`tsc --noEmit`) and `test` (`node --test`) run in its pinned Node image on a copy of the leaf, installed with `npm ci --ignore-scripts` from the committed `package-lock.json`. Its `test` starts the object store in a Compose project of its own (`dpbox-test-<random>`) through the object store leaf's `up`, runs the tests in a container on the network the leaf's `network` prints, and stops it again with `down --volumes`.
+- `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store. Then it creates the platform's missing buckets for `ENV` (see "Platform config"). The leaf's `network` prints, as JSON, the Docker network the store runs on and its S3 endpoint on that network, for a leaf that runs containers beside the store; the root reads the same two values from the `object_store` package.
+- `e2e [STAGE] --logical-date YYYY-MM-DD` runs one logical date through the stages (see "Running end to end").
+- `publish-site --site DIR` publishes a built site to `ENV`'s folder of `origin`'s `gh-pages` branch with `bakelib_next.pages` (see "Environments and CI"); it refuses `p` until PR 10.
+- Planned root commands: `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -328,9 +337,22 @@ The staged run starts in P0 with two stub stages: stage 2 (PRs 07 and 08) and st
 
 The whole platform at once needs about 25 to 30 GB of memory, which fits neither a GitHub runner (16 GB) nor a default Docker Desktop VM. So the only run mode is staged, locally and in CI alike ([ADR 0004](../adr/0004-staged-runs-with-independent-deterministic-stages.md)).
 
-A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one `bake e2e` entry point and one CI job.
+A stage is a group of services that must run at the same time because they talk to each other. It does one step of the logical date, writes its outputs to shared storage, and stops. Each stage is one Compose profile, one entry in `bake e2e`'s stage list and one CI job.
 
-A stage is named `<number>-<short name>` (`2-batch`) everywhere: folder, Compose profile, CI job and command argument, with no bare alias. How `bake e2e` picks one stage is settled in PR 16. `bake e2e` brings the core up, then starts, works and stops each stage in turn, then brings the core down, stopping only what it started.
+A stage is named `<number>-<short name>` (`2-batch`) everywhere: Compose profile, CI job and command argument, with no bare alias. Stages have no folders (see "Layout").
+
+`bake e2e [STAGE] --logical-date YYYY-MM-DD` is built in P0 PR 16; its stage list holds `2-batch` and `5-site` so far:
+
+- Without `STAGE` it runs every stage in number order; with one it runs that stage alone. An unknown stage fails with the list of stage names, and a missing `--logical-date` fails: no run falls back to today.
+- Its entry point reads the wall clock once, as UTC, for `_loaded_at`, and passes it into each job with the logical date. No job reads the clock.
+- It runs `bake up` only when the core's object store is not running, and `bake down` (never `--volumes`) afterwards only if it ran `bake up`, also when a stage fails. It never deletes data, so a second logical date builds on the first.
+- It builds the bucket names from the platform config and reads the store's S3 endpoint, and hands both to each job, with the store's keys through `AWS_CONFIG_FILE`; jobs build no names.
+- `2-batch` runs the batch ingestion leaf's `write-hello`: one Parquet row (`greeting`, `_logical_date`, `_loaded_at`, `_source`) at `hello/_logical_date=YYYY-MM-DD/part-0.parquet` in `bkt-<env>-pay-raw-<suffix>`, over S3 only. If that day's path already holds an object it writes nothing, so a rerun keeps the original `_loaded_at`; a missing bucket fails the run. PR 07 replaces the writer with Spark.
+- `5-site` runs the site leaf's `export`, then its `build`, each in the site leaf's pinned Node image (`consumer/site/images.yaml`, named through `IMAGE_REGISTRY`) on the core's Compose network. The root passes the site leaf that network and the store's endpoint on it (`http://store:9000`), both from the object store leaf. `export` reads every `hello/*/*.parquet` object in the `raw` bucket with DuckDB's Node package (`@duckdb/node-api`) and writes them, ordered by `_logical_date`, to `exp__hello.parquet` in `bkt-<env>-pay-exp-site-<suffix>`, replacing the last export. `build` runs `astro build`: the page reads the export with DuckDB at build time and shows the row count and the last logical date, in elements with the test ids `row-count` and `last-logical-date`, under the base path for `ENV` (`/d/`, `/n/`, or `/` for `p`). The root has `build` write the site to the gitignored `consumer/site/build/<compose project>/` (`built_site_dir` in the root `bakefile.py`), so two worktrees never overwrite each other's. PRs 08 and 09 read the export from Trino and add DuckDB-WASM and Plot to the page.
+
+A run ends at the built page; `bake e2e` publishes nothing. In CI, a PR labelled `deploy-d` publishes the page the e2e job built and checked, under `/d/` on the repo's Pages URL, through `bake publish-site` (see "Environments and CI").
+
+Each stage's own services (from PR 07) start, work and stop in turn inside the run.
 
 | Stage                       | Runs                                                                                                                            | Reads                                                       | Writes                                                                          |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -419,7 +441,7 @@ Built in P0 PR 11.
 
 Built in P0 PR 03 (the object store's pin file, its env file and the Renovate config) and PR 12 (the mirror and the dependency checks).
 
-- Each component leaf pins its own images as `name:tag@digest` in its own pin file (the object store's is `undercurrents/platform/object-store/src/object_store/images.yaml`); the Iceberg jar versions go in the pin file of the leaf that uses them. Each PR adds only the images its own components start. The leaf's `up` writes a gitignored env file from its pin file before it starts Compose, so local runs and CI pull the same digests. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
+- Each component leaf pins its own images as `name:tag@digest` in its own pin file (the object store's is `undercurrents/platform/object-store/src/object_store/images.yaml`, the site's `consumer/site/images.yaml`); the Iceberg jar versions go in the pin file of the leaf that uses them. Each PR adds only the images its own components start. The leaf's `up` writes a gitignored env file from its pin file before it starts Compose, so local runs and CI pull the same digests. The site leaf starts no Compose service: it names its Node image with `docker run`, from its pin file and `IMAGE_REGISTRY`. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
 - Each leaf's tests run a guard over the leaf's own folder: it fails on a Compose service with a hard-coded image or an `IMAGE_*` variable the leaf's pin file does not define. The pin code lives inline in the object store leaf until a second component needs it (PR 05), when it moves to shared code; until then no guard covers a Compose file outside a leaf that has the code.
 - A mirror job copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. It collects the pins from every leaf's pin file, and runs when a pin file changes and weekly. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
@@ -441,7 +463,7 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 ## Environments and CI
 
-The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). Environments, deploys and Pages are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
+The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). From P0 PR 16, `ci.yml` also calls `e2e.yml` on every PR: one job on `ubuntu-24.04-arm`, with no secrets, runs the root e2e test (`tests/e2e/`: `bake e2e` for 2026-01-01 and 2026-01-02, then a rerun of 2026-01-02, checking the page's row count and last logical date) and uploads the built site, under base `/d/`, as the artifact `site-d`. The root `bake test` skips `tests/e2e/`, which needs Docker. When the PR carries the `deploy-d` label, `ci.yml`'s `deploy-d` job calls `deploy.yml` after `e2e` passes: its one job downloads `site-d` and runs `bake publish-site --site <dir>` with `ENV=d`, which replaces `d/` on the `gh-pages` branch (see the list below). A failed or skipped `e2e` skips the deploy, so a page that failed its checks is never published. `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so after adding the label a rerun of the PR's CI deploys without a push. Every push to a labelled PR redeploys. That deploy job and its caller in `ci.yml` are the only jobs of this repo's own with `contents: write`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs. There is no env lock yet. Until PR 10's settings task, the `deploy-d` label and Pages serving from the `gh-pages` branch are set up by hand. The env locks, `n` and `p`, and deploys from `main` are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
@@ -455,7 +477,7 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The envi
 - In P0, before stage 0 exists, `d` and `n` start from the seed on every deploy.
 - Locally `ENV` defaults to `d` (bakelib's lowest priority) with the local backend. Custom `BaseEnv` with `("d", "n", "p")` and one Env Bakebook each.
 - Pages uses the `gh-pages` branch deploy mode so `/d/` and `/n/` can live beside the root.
-- `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), and force-pushes that branch alone with a lease, so a deploy of another env in between is retried, not lost.
+- `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16, `d` and `n` folders only; the root for `p` arrives in PR 10), called by the root `bake publish-site`.
 - GitHub settings (labels, rulesets, Pages mode, the `d`, `n` and `p` environments, the approval on `p`) come from an idempotent `bake github-settings` task with `gh` and a dry run, kept in `bakelib_next/`.
 
 ### Branches and deploys
@@ -514,7 +536,7 @@ The replicator and masker take two knobs, kept at demo scale:
 
 The pattern exists (P0 PR 01): only `ci.yml` and `cd.yml` start work, plus `semantic-pull-request.yml` and `security.yml`. The rows below arrive with the PRs that build them, from PR 10 on.
 
-Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and a planned PR-unlock workflow that releases the env lock when a PR closes or loses its label. CI cancels a superseded run; CD never cancels. A label added to a PR takes effect on its next push or a rerun.
+Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and a planned PR-unlock workflow that releases the env lock when a PR closes or loses its label. CI cancels a superseded run; CD never cancels. `ci.yml` also runs when a label is added, so a new label takes effect at once; adding any label restarts the PR's CI.
 
 | Trigger                                    | Runs                                                                                                                                                                                    |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

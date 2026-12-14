@@ -27,3 +27,6 @@ Blocked by: 06, 16
 - Fact to check: Spark 4.1 with Polaris (the spike on `backup/prototype/version-matrix` says yes).
 - Stage naming: stages are `<number>-<short name>` (PR 03); `--stage batch` in the demo is a placeholder until this grill settles how `e2e` picks a stage.
 - Port from `backup/p0-foundations`: `undercurrents/platform/stages/batch/spark/load_hello.py`.
+- Move e2e behind a label? PR 16 runs the e2e job (`.github/workflows/e2e.yml`) on every PR; weigh its run time once Spark joins the chain.
+- Spark or a single-node writer for batch ingest? The ECB rates are about 30 rows a day, so PyIceberg or Polars writing through Polaris would do it without a JVM in CI; Spark stays only if the platform needs to show it or a job with real volume (the replicator's `--scale`) needs it. Findings in `docs/research/batch-language-choice.md`.
+- Land the ECB files as received before parsing (P1): store the XML under `ecb/_logical_date=D/` in the raw bucket, then parse it into `raw.ecb_fx_rates`, so a rerun of an old date reparses the stored file instead of fetching again. Still open: the daily file holds only the latest day, so when to fetch the history file.

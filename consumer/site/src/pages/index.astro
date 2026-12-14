@@ -1,0 +1,26 @@
+---
+import { readHelloSummary } from "../hello.ts"
+import { s3FromEnv } from "../s3.ts"
+
+const expBucket = process.env.EXP_BUCKET
+if (!expBucket) {
+    throw new Error("EXP_BUCKET is not set")
+}
+const hello = await readHelloSummary(s3FromEnv(), expBucket)
+---
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}favicon.svg`} />
+        <title>Hello</title>
+    </head>
+    <body>
+        <main>
+            <h1>Hello</h1>
+            <p>Rows: <strong data-testid="row-count">{hello.rowCount}</strong></p>
+            <p>Last logical date: <strong data-testid="last-logical-date">{hello.lastLogicalDate}</strong></p>
+        </main>
+    </body>
+</html>

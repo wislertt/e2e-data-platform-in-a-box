@@ -14,8 +14,8 @@ editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:77f37a8e24cc3b72168de339b84cad33a1fd8ae8bf39dd8c2764d8963ad4166c"
-editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n"
+hash = "sha256:f2ba095d9f414d8ad9741f5c5745b7b430292f3258d2b6750c4b06eb5ac050a0"
+editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    check-deploy-env-labels:\n        name: check-deploy-env-labels\n        permissions:\n            contents: read\n            pull-requests: read # read the deploy labels of the pull request\n        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51\n        with:\n            prefix: \"deploy-\"\n\n    deploy-d:\n        needs: [e2e, check-deploy-env-labels]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the deploy job pushes the gh-pages branch\n        uses: $/.github/workflows/deploy.yml\n"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
@@ -73,12 +73,13 @@ editable.rules = "- Branch features from `develop` and open the PR against it at
 
 [managed-content."CODING_STANDARDS.md"]
 template = "bakelib.factories:coding-standards.md"
-hash = "sha256:3de61e78b3d3a2427219481306b834d0fe3ea5f65e3875615938909d5bbef21d"
+hash = "sha256:d85f15fe3a4bc3060c03218baadb8a21670e91904cb893840c9831fd1926066f"
+editable.body = "Write here the judgement calls a review applies: each as the rule, one line of reason, and a bad and good pair where one helps.\n\n## Commands\n\n- A command that starts something stops only what it started, also when it fails. To debug a failed run, start it yourself first (`bake up`), and the command leaves it running.\n\n## TODOs\n\n- A `TODO` for work a planned PR does names the PR in its text, with no fields: `TODO: PR 07 replaces this stub with a Spark job`, not `TODO(P0 PR 07): replace this stub`.\n"
 
 [managed-content."CONTRIBUTING.md"]
 template = "bakelib.factories:contributing.md"
-hash = "sha256:9ff0d14363ab772f65687f4509a096a6e5253f366b7b583c1a5b86dd190ab24f"
-editable.repo = "- `README.md`: what the platform is.\n- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n- `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.\n"
+hash = "sha256:11a66bb3470a4009c84271a1ad7f6e558a91f473b84a8e4b612a0ed6fc4b9791"
+editable.repo = "- `README.md`: what the platform is.\n- `docs/reference/architecture.md`: how the platform is built, and which phase or PR builds each part.\n- `docs/adr/`: the decisions that are hard to reverse, with their reasons.\n- `GLOSSARY.md`: the domain terms.\n- `AGENTS.md` › Rules: the repo's rules, including the leaf tests to run before a pull request.\n- `tests/e2e/`: the e2e test, which `bake test` skips. With Docker running, run it with `uv run pytest tests/e2e`. It runs `bake e2e` for two logical dates and a rerun in a Compose project of its own, and leaves the built page in `consumer/site/build/<compose project>/`.\n"
 
 [managed-content."docs/adr/.gitkeep"]
 template = "bakelib.factories:gitkeep"

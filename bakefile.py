@@ -1,8 +1,21 @@
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from datetime import UTC, date, datetime
+from enum import StrEnum
 from functools import partial
 from pathlib import Path
-from typing import Unpack
+from typing import Annotated, Unpack
 
-from bake import Step, SteppedOptions, Steps, command, spawn_env, stepped_command
+import typer
+from bake import (
+    Step,
+    SteppedOptions,
+    Steps,
+    command,
+    console,
+    spawn_env,
+    stepped_command,
+)
 from bakelib import (
     CiStep,
     ForeachCommand,
@@ -17,13 +30,61 @@ from bakelib import (
     ZervFlowFactory,
     params,
 )
+from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
-from object_store import Env, current_project, project_down_command
+from bakelib_next.pages import publish
+from object_store import (
+    DEFAULT_OBJECT_STORE,
+    IN_NETWORK_S3_ENDPOINT,
+    Compose,
+    Env,
+    aws_config_path,
+    current_project,
+    get_store,
+    project_down_command,
+    project_network,
+    store_running,
+)
+from object_store.naming import Bucket, bucket_name, load_platform_config
 
 from bakelib_next import GlossaryLayoutFactory
 
 OBJECT_STORE_LEAF = Path("undercurrents/platform/object-store")
 CORE_LEAVES = [OBJECT_STORE_LEAF]
+BATCH_INGEST_LEAF = Path("producer/1-ingestion/batch-ingest")
+SITE_LEAF = Path("consumer/site")
+JOB_LEAVES = [BATCH_INGEST_LEAF, SITE_LEAF]
+
+
+class Stage(StrEnum):
+    """A stage of `bake e2e`, named `<number>-<short name>`; members are in number order."""
+
+    batch = "2-batch"
+    site = "5-site"
+
+
+def stages_to_run(stage: Stage | None) -> list[Stage]:
+    return [stage] if stage else list(Stage)
+
+
+@contextmanager
+def core_started_if_down(
+    running: bool, up: Callable[[], object], down: Callable[[], object]
+) -> Generator[None]:
+    """Start the core when it is not `running`, and stop it afterwards only then."""
+    if running:
+        yield
+        return
+    up()
+    try:
+        yield
+    finally:
+        down()
+
+
+def built_site_dir(project: str) -> Path:
+    """Where `5-site` builds the page, one folder per Compose project so two worktrees never share one."""
+    return Path(__file__).parent / SITE_LEAF / "build" / project
 
 
 class RootBakebook(
@@ -40,6 +101,8 @@ class RootBakebook(
     zerv_flow = ZERV_FLOW
     env: Env = "d"
     compose_project_name: str = ""
+    object_store: str = DEFAULT_OBJECT_STORE
+    local_aws_config: str = ""
 
     @stepped_command(help="Start the core of the platform and wait until it is healthy")
     def up(self, **_: Unpack[SteppedOptions]) -> Steps[Step]:
@@ -56,32 +119,140 @@ class RootBakebook(
     @command()
     def down(self, volumes: bool = False) -> None:
         """Stop the core's shared Compose project; with --volumes also delete its data."""
-        project = current_project(
+        self.ctx.run(project_down_command(self._project(), volumes))
+
+    @command()
+    def e2e(
+        self,
+        logical_date: Annotated[
+            str, typer.Option(help="The logical date to run, as YYYY-MM-DD")
+        ],
+        stage: Annotated[
+            Stage | None,
+            typer.Argument(help="Run only this stage (default: every stage)"),
+        ] = None,
+    ) -> None:
+        """Run the stages for one logical date, starting the core first if it is down and stopping it again only then."""
+        # the run's one wall clock read, passed into every job as `_loaded_at`
+        loaded_at = datetime.now(UTC)
+        try:
+            day = date.fromisoformat(logical_date)
+        except ValueError as error:
+            console.error(f"--logical-date: {error}", markup=False)
+            raise typer.Exit(1) from error
+        project = self._project()
+        with core_started_if_down(
+            store_running(project),
+            up=lambda: self.ctx.run(["bake", "up"]),
+            down=lambda: self.down(volumes=False),
+        ):
+            for current in stages_to_run(stage):
+                console.echo(f"stage {current.value}", highlight=False)
+                self._run_stage(current, day, loaded_at, project)
+
+    def _run_stage(
+        self, stage: Stage, day: date, loaded_at: datetime, project: str
+    ) -> None:
+        config = load_platform_config()
+        raw_bucket = bucket_name(self.env, Bucket("raw"), config)
+        match stage:
+            case Stage.batch:
+                compose = Compose(project, get_store(self.object_store))
+                self._run_leaf(
+                    BATCH_INGEST_LEAF,
+                    "write-hello",
+                    "--logical-date",
+                    day.isoformat(),
+                    "--loaded-at",
+                    loaded_at.isoformat(),
+                    "--raw-bucket",
+                    raw_bucket,
+                    "--s3-endpoint",
+                    f"http://{compose.s3_address()}",
+                )
+            case Stage.site:
+                export_location = [
+                    "--exp-bucket",
+                    bucket_name(self.env, Bucket("exp", "site"), config),
+                    "--s3-endpoint",
+                    IN_NETWORK_S3_ENDPOINT,
+                    "--network",
+                    project_network(project),
+                ]
+                self._run_leaf(
+                    SITE_LEAF, "export", "--raw-bucket", raw_bucket, *export_location
+                )
+                self._run_leaf(
+                    SITE_LEAF,
+                    "build",
+                    *export_location,
+                    "--out",
+                    str(built_site_dir(project)),
+                )
+
+    @command()
+    def publish_site(
+        self,
+        site: Annotated[Path, typer.Option(help="The built site to publish")],
+    ) -> None:
+        """Replace ENV's folder on origin's gh-pages branch with the built site."""
+        if self.env == "p":
+            console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
+            raise typer.Exit(1)
+        try:
+            commit = publish(Path(__file__).parent, site, folder=self.env)
+        except RuntimeError as error:
+            console.error(str(error), markup=False)
+            raise typer.Exit(1) from error
+        console.echo(
+            f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
+        )
+
+    def _project(self) -> str:
+        return current_project(
             self.env, Path(__file__).parent, self.compose_project_name
         )
-        self.ctx.run(project_down_command(project, volumes))
 
     @command()
     def console(self) -> None:
         """Print the URL and login of the running object store's web console."""
         self._run_leaf(OBJECT_STORE_LEAF, "console")
 
-    def _run_leaf(self, leaf: Path, *args: str) -> None:
-        if not (leaf / ".venv").exists():
-            # bake's own first-use sync cannot import a leaf's package in the same process
+    def _sync_leaf(self, leaf: Path) -> None:
+        """Create a Python leaf's environment when it has none."""
+        if (leaf / "pyproject.toml").exists() and not (leaf / ".venv").exists():
+            # without it bake runs the leaf in the root's .venv, which lacks the leaf's package
             self.ctx.run(
                 ["uv", "sync", "--frozen", "--all-groups", "--all-extras"],
                 cwd=leaf,
                 env=spawn_env(leaf),
             )
+
+    def _run_foreach(
+        self, name: str, command_args: list[str], options: _ForeachOptions
+    ) -> None:
+        for leaf in CORE_LEAVES + JOB_LEAVES:
+            self._sync_leaf(leaf)
+        super()._run_foreach(name, command_args, options)
+
+    def _run_leaf(self, leaf: Path, *args: str) -> None:
+        self._sync_leaf(leaf)
+        aws_config = str(aws_config_path(Path(__file__).parent, self.local_aws_config))
         self.ctx.run(
-            ["bake", "-C", str(leaf), *args], env=spawn_env(leaf, prepend_venv=True)
+            ["bake", "-C", str(leaf), *args],
+            env=spawn_env(leaf, prepend_venv=True)
+            | {
+                "AWS_CONFIG_FILE": aws_config,
+                "AWS_SHARED_CREDENTIALS_FILE": aws_config,
+            },
         )
 
     def test(self, durations: params.DurationsOption = None) -> None:
         self._test(
             tests_paths=["tests/", "bakelib_next/tests/"],
             coverage_report=False,
+            # the e2e test needs Docker and runs in its own CI job
+            extra_args="--ignore=tests/e2e",
             durations=durations,
         )
 
@@ -110,6 +281,6 @@ class RootBakebook(
 
 
 bakebook = RootBakebook(
-    sub_bakebooks=list(map(str, CORE_LEAVES)),
+    sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
     foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
 )

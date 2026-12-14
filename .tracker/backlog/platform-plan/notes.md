@@ -75,5 +75,9 @@ Raised in the 2026-12-11 review (job market and feasibility), not yet decided:
 - pgvector instead of LanceDB.
 - Feast and Evidently: keep in P4, or move to stretch with real-time scoring on a plain Redis lookup.
 - Kubernetes (kind, two or three services) promoted from stretch to the end of P3, for platform roles.
-- Smaller adds from the review: batch and streaming reconciliation test, `bake backfill <from> <to>`, an erasure scenario plus Trino access control and masked views, freshness and latency SLOs with alerts, Loki and Tempo, dbt slim CI, named supply-chain tools (Renovate, Trivy, SBOM, cosign), a cost page, a "start here" page that follows one fraud event.
+- Batch and streaming reconciliation. Flink is the fast lane and dbt the slow one over the same payments, but dbt reads `raw.oltp_*`, which Flink wrote, so a dropped or duplicated CDC event reaches `fact.payment` unchecked. Three checks, by phase:
+    - Source to raw (P2, or P3 with GX): per logical date, the OLTP Postgres row count and amount total against `raw.oltp_payments`. Proves "no double counting" for late data.
+    - Stream against batch features (P4, with Feast): Flink's `mart.card_features` against dbt's recompute for the same day, to catch skew between serving and training.
+    - Authorisation against settlement (scope decision): the simulator also writes a daily acquirer settlement file, landed in batch and reconciled against the day's authorisations, the classic slow lane in payments. Adds a source, so decide before P1 plans `fact.settlement`.
+- Smaller adds from the review: `bake backfill <from> <to>`, an erasure scenario plus Trino access control and masked views, freshness and latency SLOs with alerts, Loki and Tempo, dbt slim CI, named supply-chain tools (Renovate, Trivy, SBOM, cosign), a cost page, a "start here" page that follows one fraud event.
 - Schema registry: Confluent Schema Registry (Confluent Community License) or an Apache-licensed one (Apicurio, Karapace). Folds into the P2 backup decision.

@@ -1,7 +1,7 @@
+import json
 import os
 import subprocess
 import urllib.request
-import uuid
 from pathlib import Path
 
 import boto3
@@ -14,11 +14,15 @@ from helpers import (
     REPO,
     StoreRun,
     bake,
+    bake_in_project,
     bake_ok,
+    new_project,
     services,
 )
 
-from object_store.images import ENV_FILE
+from object_store import store_running
+from object_store.images import ENV_FILE, load_images
+from object_store.naming import platform_buckets
 
 
 def test_put_then_get_returns_the_same_bytes(store_run: StoreRun) -> None:
@@ -39,6 +43,28 @@ def test_a_second_up_changes_nothing(store_run: StoreRun) -> None:
         (service["Service"], service["CreatedAt"], "running")
         for service in store_run.before_second_up
     ]
+
+
+def test_up_creates_the_platform_buckets_for_the_env(store_run: StoreRun) -> None:
+    names = [bucket["Name"] for bucket in store_run.s3.list_buckets()["Buckets"]]
+    assert set(platform_buckets("d")) <= set(names)
+    assert all(name.startswith("bkt-d-") for name in platform_buckets("d"))
+
+
+def test_a_second_up_leaves_the_platform_buckets_and_their_objects_alone(
+    store_run: StoreRun,
+) -> None:
+    assert store_run.buckets_after_second_up == store_run.buckets_before_second_up
+    for bucket in platform_buckets("d"):
+        body = store_run.s3.get_object(Bucket=bucket, Key="marker")["Body"].read()
+        assert body == b"kept"
+
+
+def test_up_with_env_n_creates_buckets_named_for_n(store_run: StoreRun) -> None:
+    bake_in_project("up", env={"ENV": "n"})
+    names = [bucket["Name"] for bucket in store_run.s3.list_buckets()["Buckets"]]
+    assert set(platform_buckets("n")) <= set(names)
+    assert all(name.startswith("bkt-n-") for name in platform_buckets("n"))
 
 
 def test_a_created_bucket_is_listed(store_run: StoreRun) -> None:
@@ -94,7 +120,7 @@ def test_an_unknown_object_store_fails_with_the_list_of_options() -> None:
 def test_a_leaf_down_keeps_another_components_containers_and_root_down_stops_them_all(
     tmp_path: Path,
 ) -> None:
-    project = {"COMPOSE_PROJECT_NAME": f"dpbox-test-{uuid.uuid4().hex[:6]}"}
+    project = {"COMPOSE_PROJECT_NAME": new_project()}
     other = tmp_path / "compose.yaml"
     other.write_text("services:\n  other:\n    image: ${IMAGE_RUSTFS:?run bake up}\n")
     try:
@@ -112,3 +138,29 @@ def test_a_leaf_down_keeps_another_components_containers_and_root_down_stops_the
     finally:
         bake_ok("down", "--volumes", cwd=REPO, env=project)
     assert services(project["COMPOSE_PROJECT_NAME"]) == []
+
+
+def test_store_running_is_true_only_for_a_project_whose_store_runs(
+    store_run: StoreRun,
+) -> None:
+    assert store_running(store_run.project)
+    assert not store_running(new_project())
+
+
+def test_network_prints_the_network_and_the_s3_endpoint_containers_reach(
+    store_run: StoreRun,
+) -> None:
+    printed = json.loads(bake_in_project("network"))
+    assert printed == {
+        "network": f"{store_run.project}_default",
+        "s3_endpoint": "http://store:9000",
+    }
+    [store_image] = load_images()
+    reached = subprocess.run(
+        ["docker", "run", "--rm", "--network", printed["network"]]
+        + ["--entrypoint", "curl", store_image.upstream_ref]
+        + ["--fail", "--silent", f"{printed['s3_endpoint']}/health"],
+        capture_output=True,
+        check=False,
+    )
+    assert reached.returncode == 0, reached.stderr
