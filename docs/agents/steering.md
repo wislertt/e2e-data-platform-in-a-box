@@ -77,6 +77,7 @@ Load: pushed (in every context), pointed (reached through a pointer), skill (loa
 | ------------------------------------------- | ------- | ------------------ | -------------------------- |
 | `README.md`                                 | pointed | Explore            | Navigation, Stale steering |
 | `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |
+| `docs/reference/bake.md`                    | pointed | Implement          | Navigation, Stale steering |
 | `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |
 
 The one exception to "nothing outside it links into it": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.
