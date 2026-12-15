@@ -23,7 +23,7 @@ value = "sc-p-dockerhub-wislertt-token"
 if_missing = "ignore"
 
 [secrets.ANTHROPIC_API_KEY]
-description = "Claude baseline of P4's Text-to-SQL eval, run only by manual dispatch in the p Environment"
+description = "Claude baseline of P4's Text-to-SQL eval, run only by manual dispatch in the p-approval Environment"
 provider = "bw-p"
 value = "sc-p-anthropic-api-key"
 if_missing = "ignore"

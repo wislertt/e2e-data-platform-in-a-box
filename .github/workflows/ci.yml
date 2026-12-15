@@ -112,3 +112,4 @@ jobs:
             env: p
             logical_date: ${{ needs.logical-date.outputs.logical_date }}
             lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge
+            require_approval: true

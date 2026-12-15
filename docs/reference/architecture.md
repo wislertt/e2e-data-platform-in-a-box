@@ -302,7 +302,7 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
 - Repo: Steering files (`AGENTS.md` and what it points to) from bakefile's Factory.
 - Text-to-SQL eval: golden questions against Trino and the semantic layer.
     - Ollama with a small cached model on every CI run, after heavy services stop.
-    - Claude baseline on manual dispatch, key in the `p` GitHub Environment behind approval.
+    - Claude baseline on manual dispatch, key in the `p-approval` GitHub Environment behind approval.
     - Eval with and without OpenMetadata context (descriptions, glossary, PII tags; PII columns never shown to the model).
     - Scores published on the site.
 - MCP: a Python MCP server over metrics, lineage and freshness, plus OpenMetadata's built-in MCP server.
@@ -472,29 +472,30 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). From P0 PR 16, `ci.yml` also calls `e2e.yml` on every PR: one job on `ubuntu-24.04-arm`, with no secrets, runs the root e2e test (`tests/e2e/`: `bake e2e` for 2026-01-01 and 2026-01-02, then a rerun of 2026-01-02, checking the page's row count, last logical date and that every absolute link starts with `d`'s base; then `2-batch`, `bake handoff save`, `bake down --volumes`, `bake handoff load` and `5-site`, the handoff a deploy performs, run in one job). It gates every PR deploy and uploads nothing. The root `bake test` skips `tests/e2e/`, which needs Docker. Deploys are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
 
-Every deploy is a staged run of one logical date into one environment, ending in that environment's site on Pages. `deploy-env.yml` (`workflow_call` only) deploys one environment, with inputs `env`, `logical_date`, `lock_owner` and `release_lock`. Its jobs, in order:
+Every deploy is a staged run of one logical date into one environment, ending in that environment's site on Pages. `deploy-env.yml` (`workflow_call` only) deploys one environment, with inputs `env`, `logical_date`, `lock_owner`, `release_lock` and `require_approval`. Its jobs, in order:
 
 1. `lock` takes the environment lock through zerv's `shared-lock.yml`, keyed by the env, with the wait timeout 0: when another owner holds it, the deploy fails at once and names the holder.
 2. One job per stage, `stage-2-batch` then `stage-5-site`, on `ubuntu-24.04-arm`: `bake handoff load` from the previous stage's artifact (none for the first stage), `bake e2e <stage> --logical-date D`, `bake handoff save`, upload. Each stage but the last uploads `state-<env>-<stage>` with 1-day retention. The last uploads `state-<env>-final` with 7-day retention instead, plus the built site as `site-<env>` with 1-day retention. A new stage needs a new job.
-3. `publish` downloads `site-<env>` and runs `bake publish-site`.
-4. `release-lock` releases the lock through zerv's `shared-unlock.yml` when the caller sets `release_lock`, whatever happened before it, and leaves alone a lock another owner holds.
+3. `approve` waits for a reviewer of the `<env>-approval` GitHub Environment when the caller sets `require_approval`, and is skipped otherwise.
+4. `publish` downloads `site-<env>` and runs `bake publish-site`, after `approve` succeeds or is skipped, never after a failed stage.
+5. `release-lock` releases the lock through zerv's `shared-unlock.yml` when the caller sets `release_lock`, whatever happened before it, and leaves alone a lock another owner holds.
 
-- The stage jobs and `publish` run in the GitHub Environment named after the env, so a `p` deploy waits for its required approval, once per job. Each sets `COMPOSE_PROJECT_NAME=dpbox-<env>`, and every artifact name carries the env, so deploys of different envs in one run never collide.
+- The stage jobs and `publish` run in the GitHub Environment named after the env, which has no reviewer. Only a PR's `deploy-p` sets `require_approval`, so it waits once, after the last stage and before the public site changes; a `main` deploy of `p` waits for nobody. Each sets `COMPOSE_PROJECT_NAME=dpbox-<env>`, and every artifact name carries the env, so deploys of different envs in one run never collide.
 - A PR deploys through `ci.yml`: one job per label, `deploy-d`, `deploy-n` and `deploy-p` (a job-level `if` cannot read a matrix), each after `e2e`, `check-deploy-env-labels` and `logical-date`, with no status function in its condition, so a failed or skipped `e2e` skips the deploy. The PR owns the lock as `refs/pull/<number>/merge` and keeps it across pushes; `pr-unlock.yml` releases it when the PR closes or loses the label.
 - A push to `main` deploys through `cd.yml`'s `deploy`, which runs only on `refs/heads/main` (`workflow_dispatch` can name any branch): one matrix over `d`, `n` and `p` with `fail-fast: false`, owning the lock as the commit SHA and releasing it at the end. It runs beside `cd.yml`'s other jobs without waiting for them. When a PR holds an env's lock, that env fails at once and the others go on; to recover, remove the PR's label, which releases its lock, and rerun the failed job.
 - The logical date is computed once per caller, as yesterday in UTC, by `logical-date.yml`, which `ci.yml` and `cd.yml` both call, and reaches every stage as input. It is the deploy's one wall-clock read.
 - `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so a new label takes effect on the next push or a rerun of the PR's CI. Every push to a labelled PR redeploys.
 - Every deploy step is safe to interrupt and to repeat: the lock is owned by the PR or the commit, publishing is one leased push, and artifacts are written whole.
 - Jobs with `contents: write`: `lock`, `publish` and `release-lock` in `deploy-env.yml`, their callers in `ci.yml` and `cd.yml`, and `pr-unlock.yml`'s `unlock`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs.
-- Until PR 18's settings task, the `deploy-` labels, the `n` and `p` GitHub Environments with the approval on `p`, and Pages serving from the `gh-pages` branch are set up by hand.
+- Until PR 18's settings task, the `deploy-` labels, the `d`, `n` and `p` GitHub Environments, the `p-approval` Environment with its required reviewer, and Pages serving from the `gh-pages` branch are set up by hand.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
-| Env | Data                                                                                     | Runs                                                                                           | Site                             |
-| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
-| `d` | masked from `p` on every deploy (`--scale 0.1`), final state as a 7-day Actions artifact | PR code, small volume, no AI stage                                                             | `/e2e-data-platform-in-a-box/d/` |
-| `n` | replicated from `p` on every deploy (`--scale 1`), 7-day Actions artifact                | milestone candidate, all stages, write-audit-publish; `stg`, `dim`, `fact` compared with `p`'s | `/e2e-data-platform-in-a-box/n/` |
-| `p` | persistent release-asset snapshot, always protected; the simulator writes here           | milestone code on `main`; GitHub Environment with required approval, holds the Claude key      | `/e2e-data-platform-in-a-box/`   |
+| Env | Data                                                                                     | Runs                                                                                                 | Site                             |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `d` | masked from `p` on every deploy (`--scale 0.1`), final state as a 7-day Actions artifact | PR code, small volume, no AI stage                                                                   | `/e2e-data-platform-in-a-box/d/` |
+| `n` | replicated from `p` on every deploy (`--scale 1`), 7-day Actions artifact                | milestone candidate, all stages, write-audit-publish; `stg`, `dim`, `fact` compared with `p`'s       | `/e2e-data-platform-in-a-box/n/` |
+| `p` | persistent release-asset snapshot, always protected; the simulator writes here           | milestone code on `main`; a PR deploy waits for approval in `p-approval`, which holds the Claude key | `/e2e-data-platform-in-a-box/`   |
 
 - `p` and `n` sit inside the sensitive data boundary; `d` sits outside it.
 - In P0 every deploy starts from the seed: `d` and `n` until stage 0 exists, `p` until its state arrives in PR 11.
@@ -504,7 +505,7 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The envi
 - A per-environment value is a field, not a branch on the env: `site_folder` (`d`, `n`, or empty for `p`) on the root and the site leaf so far, and P1's scale and refresh kind next. `GcpLandingZoneEnv("d") == "d"` is false, so code that needs the plain code uses `str(env)`, as `object_store.env_code` does for the naming functions.
 - Pages uses the `gh-pages` branch deploy mode so `d/` and `n/` can live beside the root.
 - `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16; the root for `p` from PR 10), called by the root `bake publish-site`.
-- GitHub settings (labels, rulesets, Pages mode, the `d`, `n` and `p` environments, the approval on `p`) come from an idempotent `bake github-settings` task (PR 18) with `gh` and a dry run, kept in `bakelib_next/`.
+- GitHub settings (labels, rulesets, Pages mode, the `d`, `n`, `p` and `p-approval` environments, the reviewer on `p-approval`) come from an idempotent `bake github-settings` task (PR 18) with `gh` and a dry run, kept in `bakelib_next/`.
 
 ### Branches and deploys
 

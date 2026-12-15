@@ -16,7 +16,7 @@ The repo is open source and meant to be cloned and played with. Its future secre
 
 Every deploy is a staged run of one logical date into one environment, ending in that environment's site on Pages.
 
-- A `deploy-d`, `deploy-n` or `deploy-p` label on a PR deploys that PR's code to the environment and holds its environment lock until the PR closes or loses the label; `p` also waits for approval. A push to `main` deploys `d`, `n` and `p` in parallel.
+- A `deploy-d`, `deploy-n` or `deploy-p` label on a PR deploys that PR's code to the environment and holds its environment lock until the PR closes or loses the label; a PR's `p` deploy also waits for one approval before publishing. A push to `main` deploys `d`, `n` and `p` in parallel.
 - In CI each stage is one job; the stopped core's volumes travel to the next job as an Actions artifact, through `bake handoff save` and `bake handoff load`, which work the same locally.
 - The site is built under the repo's Pages prefix plus the environment's folder: `p` at the prefix, `d` and `n` under `d/` and `n/`. The prefix is one value in the root, so a custom domain later is a one-line change.
 - The root and the leaves that read `ENV` choose their per-environment values through Env Bakebooks on bakelib's landing zone env set.
@@ -131,7 +131,7 @@ Workflows
     3. the last stage also builds the site and uploads `state-<env>-final` with 7-day retention;
     4. publish the site with `bake publish-site`;
     5. for a `main` deploy only, release the lock in a job that runs whatever happened before it. A PR's lock is released by `pr-unlock.yml`.
-- The stage jobs and the publish job run in the GitHub Environment named after the environment, so `p` waits for its required approval.
+- The stage jobs and the publish job run in the GitHub Environment named after the environment, which has no reviewer. A PR's `p` deploy waits once, in an `approve` job before publish, for a reviewer of the `p-approval` Environment; a `main` deploy of `p` does not wait (revised after the first live run, which asked for three approvals).
 - Lock owners: a PR deploy owns the lock as `refs/pull/<number>/merge`, as zerv's `shared-pr-unlock.yml` expects; a `main` deploy owns it as the commit SHA.
 - `ci.yml` (managed by bakefile, extended in its "additional jobs" section): one job per label (`deploy-d`, `deploy-n`, `deploy-p`) calls `deploy-env.yml` when the PR carries that label, after `e2e` and the label check pass. No `always()`, `failure()` or `cancelled()` in their conditions. `ci.yml` keeps `cancel-in-progress: true` and gains no `labeled` trigger.
 - `cd.yml` (managed, "additional jobs"): one matrix job over `d`, `n` and `p` with `fail-fast: false` calls `deploy-env.yml`. `cd.yml` keeps `cancel-in-progress: false`.
@@ -146,7 +146,7 @@ Secrets
 - One committed `fnox.toml` at the root lists every future secret. Two providers point at the owner's Bitwarden: `bw-ci` (project `ci`) and one for the `p` Environment's own project. A Bitwarden project ID is an identifier, useless without a token.
 - Its secrets, each with a `description` and `if_missing = "ignore"`:
     - `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (`sc-p-dockerhub-wislertt-token`, `bw-ci`): an optional Docker Hub login for the image mirror, only if anonymous pulls are ever rate-limited;
-    - `ANTHROPIC_API_KEY` (`p`'s project): the Claude baseline of P4's Text-to-SQL eval, run only by manual dispatch in the `p` Environment, behind its approval.
+    - `ANTHROPIC_API_KEY` (`p`'s project): the Claude baseline of P4's Text-to-SQL eval, run only by manual dispatch in the `p-approval` Environment, behind its approval.
 - `fnox.local.toml` is gitignored, added through the root bakebook's gitignore override, since `.gitignore` is managed.
 - No job reads a secret in this PR, so no `FnoxSpace`, no bakefile bump from 0.0.105, and no GitHub secret is set. GitHub will only ever hold seed secrets (`FNOX_BWS_ACCESS_TOKEN` as a repo secret for `ci`, and as a `p` Environment secret for `p`'s project), set when a job first reads a secret.
 - Code reads secrets only as plain env vars.

@@ -241,7 +241,7 @@ def test_the_deploy_publishes_the_site_its_last_stage_built() -> None:
     publish = deploy_jobs()["publish"]
     *_, last = list(Stage)
 
-    assert needs_of(publish) == {f"stage-{last.value}"}
+    assert needs_of(publish) == {f"stage-{last.value}", "approve"}
     assert [s["with"]["name"] for s in steps_using(publish, "download-artifact")] == [
         "site-${{ inputs.env }}"
     ]
@@ -323,6 +323,25 @@ def test_the_stage_and_publish_jobs_run_in_the_envs_github_environment() -> None
 
     for name in [f"stage-{stage.value}" for stage in Stage] + ["publish"]:
         assert jobs[name]["environment"] == "${{ inputs.env }}", name
+
+
+def test_only_a_pr_deploy_of_p_waits_for_one_approval_right_before_publishing() -> None:
+    ci = load(WORKFLOWS / "ci.yml")["jobs"]
+    jobs = deploy_jobs()
+    approve, publish = jobs["approve"], jobs["publish"]
+    *_, last = list(Stage)
+
+    assert ci["deploy-p"]["with"]["require_approval"] is True
+    for env in set(ENVS) - {"p"}:
+        assert "require_approval" not in ci[f"deploy-{env}"]["with"]
+    assert "require_approval" not in cd_deploy()["with"]
+    assert approve["if"] == "${{ inputs.require_approval }}"
+    assert approve["environment"] == "${{ inputs.env }}-approval"
+    assert needs_of(approve) == {f"stage-{last.value}"}
+    # publish still runs when approval is skipped, but never after a failed stage
+    assert "needs.approve.result" in publish["if"]
+    assert f"needs.stage-{last.value}.result == 'success'" in publish["if"]
+    assert "always()" not in publish["if"]
 
 
 def test_closing_a_pr_or_removing_its_label_releases_its_locks() -> None:

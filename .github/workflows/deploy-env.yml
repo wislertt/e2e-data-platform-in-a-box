@@ -20,6 +20,11 @@ on:
                 required: false
                 type: boolean
                 default: false
+            require_approval:
+                description: "Wait for a reviewer of the <env>-approval GitHub Environment before publishing"
+                required: false
+                type: boolean
+                default: false
 
 permissions:
     contents: read
@@ -136,9 +141,22 @@ jobs:
                   overwrite: true
                   if-no-files-found: error
 
+    approve:
+        name: approve
+        needs: stage-5-site
+        if: ${{ inputs.require_approval }}
+        environment: ${{ inputs.env }}-approval
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 5
+        steps:
+            - name: approved
+              run: echo "publishing $ENV approved"
+
     publish:
         name: publish
-        needs: stage-5-site
+        needs: [stage-5-site, approve]
+        # an approval skipped by require_approval=false must not skip publish
+        if: ${{ !cancelled() && needs.stage-5-site.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.approve.result) }}
         environment: ${{ inputs.env }}
         runs-on: ubuntu-24.04-arm
         timeout-minutes: 15
