@@ -35,14 +35,16 @@ class StoreRun:
 
 
 def bake(
-    *args: str, cwd: Path, env: dict[str, str] | None = None
+    *args: str,
+    cwd: Path,
+    env: dict[str, str] | None = None,
+    unset: tuple[str, ...] = (),
 ) -> subprocess.CompletedProcess[str]:
     """Run `bake` as a developer would, outside this test's venv and Compose project."""
-    child_env = {
-        k: v
-        for k, v in os.environ.items()
-        if k not in ("VIRTUAL_ENV", "COMPOSE_PROJECT_NAME")
-    } | {"LOCAL_AWS_CONFIG": str(LOCAL_AWS_CONFIG)}
+    dropped = {"VIRTUAL_ENV", "COMPOSE_PROJECT_NAME", *unset}
+    child_env = {k: v for k, v in os.environ.items() if k not in dropped} | {
+        "LOCAL_AWS_CONFIG": str(LOCAL_AWS_CONFIG)
+    }
     return subprocess.run(
         ["bake", *args],
         cwd=cwd,

@@ -18,7 +18,10 @@ from bake import (
 )
 from bakelib import (
     CiStep,
+    EnvBakebook,
+    EnvBakebooks,
     ForeachCommand,
+    GcpLandingZoneEnv,
     LintStep,
     LintSteps,
     LocalMarkdownTrackerFactory,
@@ -40,6 +43,7 @@ from object_store import (
     Env,
     aws_config_path,
     current_project,
+    env_code,
     get_store,
     project_down_command,
     project_network,
@@ -87,7 +91,8 @@ def built_site_dir(project: str) -> Path:
     return Path(__file__).parent / SITE_LEAF / "build" / project
 
 
-class RootBakebook(
+class BaseRootBakebook(
+    EnvBakebook[GcpLandingZoneEnv],
     ZervFlowFactory,
     PythonSpace,
     MetaBakebook,
@@ -99,7 +104,7 @@ class RootBakebook(
 ):
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
-    env: Env = "d"
+    site_folder: str
     compose_project_name: str = ""
     object_store: str = DEFAULT_OBJECT_STORE
     local_aws_config: str = ""
@@ -154,7 +159,7 @@ class RootBakebook(
         self, stage: Stage, day: date, loaded_at: datetime, project: str
     ) -> None:
         config = load_platform_config()
-        raw_bucket = bucket_name(self.env, Bucket("raw"), config)
+        raw_bucket = bucket_name(self._env(), Bucket("raw"), config)
         match stage:
             case Stage.batch:
                 compose = Compose(project, get_store(self.object_store))
@@ -173,7 +178,7 @@ class RootBakebook(
             case Stage.site:
                 export_location = [
                     "--exp-bucket",
-                    bucket_name(self.env, Bucket("exp", "site"), config),
+                    bucket_name(self._env(), Bucket("exp", "site"), config),
                     "--s3-endpoint",
                     IN_NETWORK_S3_ENDPOINT,
                     "--network",
@@ -196,7 +201,7 @@ class RootBakebook(
         site: Annotated[Path, typer.Option(help="The built site to publish")],
     ) -> None:
         """Replace ENV's folder on origin's gh-pages branch with the built site."""
-        if self.env == "p":
+        if self._env() == "p":
             console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
             raise typer.Exit(1)
         try:
@@ -208,9 +213,12 @@ class RootBakebook(
             f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
         )
 
+    def _env(self) -> Env:
+        return env_code(self.env)
+
     def _project(self) -> str:
         return current_project(
-            self.env, Path(__file__).parent, self.compose_project_name
+            self._env(), Path(__file__).parent, self.compose_project_name
         )
 
     @command()
@@ -280,7 +288,32 @@ class RootBakebook(
         return steps
 
 
-bakebook = RootBakebook(
-    sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
-    foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
-)
+def root_bakebook[B: BaseRootBakebook](cls: type[B]) -> B:
+    return cls(
+        sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
+        foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
+    )
+
+
+class RootD(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("d")
+    site_folder: str = "d"
+
+
+class RootN(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("n")
+    site_folder: str = "n"
+
+
+class RootP(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("p")
+    site_folder: str = ""
+
+
+class Root(EnvBakebooks[BaseRootBakebook]):
+    d: BaseRootBakebook = root_bakebook(RootD)
+    n: BaseRootBakebook = root_bakebook(RootN)
+    p: BaseRootBakebook = root_bakebook(RootP)
+
+
+bakebook = Root.get()

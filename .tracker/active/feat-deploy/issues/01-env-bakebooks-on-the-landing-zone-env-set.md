@@ -1,6 +1,6 @@
 # 01: Env Bakebooks on the landing zone env set
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: None (can start immediately)
 
@@ -8,10 +8,10 @@ Blocked by: None (can start immediately)
 
 **Acceptance:**
 
-- [ ] With `ENV` unset, the root and both leaves run as `d`.
-- [ ] `ENV=x` is refused when the bakebook loads, with a message naming `d`, `n` and `p`.
-- [ ] Each leaf keeps its own group and imports nothing from the root.
-- [ ] Naming functions such as `bucket_name` keep their plain env parameter.
-- [ ] `bake e2e` and the e2e test pass unchanged; `ENV=n bake up` still names `n`'s buckets.
-- [ ] The env-selection tests run through `bake` (root) and through each leaf's own tests.
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass.
+- [x] With `ENV` unset, the root and both leaves run as `d`.
+- [x] `ENV=x` is refused when the bakebook loads, with a message naming `d`, `n` and `p`.
+- [x] Each leaf keeps its own group and imports nothing from the root.
+- [x] Naming functions such as `bucket_name` keep their plain env parameter.
+- [x] `bake e2e` and the e2e test pass unchanged; `ENV=n bake up` still names `n`'s buckets.
+- [x] The env-selection tests run through `bake` (root) and through each leaf's own tests.
+- [x] `bake lint`, `bake test` and `bake foreach test` pass.

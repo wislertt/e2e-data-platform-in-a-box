@@ -2,7 +2,11 @@
 
 from pathlib import Path
 
-from tests.helpers import run_bake
+import pytest
+
+from tests.helpers import REPO, loaded_bakebook, run_bake
+
+SITE_BAKEFILE = REPO / "consumer" / "site" / "bakefile.py"
 
 
 def test_export_without_aws_config_file_fails_and_names_it(tmp_path: Path) -> None:
@@ -18,3 +22,21 @@ def test_export_without_aws_config_file_fails_and_names_it(tmp_path: Path) -> No
     )
     assert code != 0
     assert "AWS_CONFIG_FILE" in output
+
+
+@pytest.mark.parametrize(
+    ("env", "code", "folder"),
+    [(None, "d", "d"), ("d", "d", "d"), ("n", "n", "n"), ("p", "p", "")],
+)
+def test_each_env_picks_its_own_bakebook_and_site_folder(
+    monkeypatch: pytest.MonkeyPatch, env: str | None, code: str, folder: str
+) -> None:
+    bakebook = loaded_bakebook(monkeypatch, SITE_BAKEFILE, env)
+    assert (str(bakebook.env), bakebook.site_folder) == (code, folder)
+
+
+@pytest.mark.parametrize("env", ["x", "s"])
+def test_an_unknown_env_is_refused_at_load_naming_d_n_and_p(env: str) -> None:
+    code, output = run_bake("-C", "consumer/site", "-n", "lint", env={"ENV": env})
+    assert code != 0
+    assert "Available envs: ['d', 'n', 'p']" in output, output

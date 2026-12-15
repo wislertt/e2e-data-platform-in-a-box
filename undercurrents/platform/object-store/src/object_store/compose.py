@@ -17,6 +17,15 @@ Env = Literal["d", "n", "p"]
 IN_NETWORK_S3_ENDPOINT = f"http://{S3_SERVICE}:{S3_CONTAINER_PORT}"
 
 
+def env_code(env: str) -> Env:
+    """`env` as the plain `d`, `n` or `p` the naming functions take."""
+    # str() first: an env class such as bakelib's GcpLandingZoneEnv never equals a plain str
+    match str(env):
+        case "d" | "n" | "p" as code:
+            return code
+    raise ValueError(f"env {env!r} is not one of d, n or p")
+
+
 def project_name(env: Env, worktree: Path) -> str:
     """One Compose project per environment and worktree, so two worktrees never share containers."""
     digest = hashlib.sha256(str(worktree.resolve()).encode()).hexdigest()[:4]

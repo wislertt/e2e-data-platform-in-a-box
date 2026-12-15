@@ -5,11 +5,12 @@ import shutil
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import typer
 import yaml
-from bake import Bakebook, command, console, spawn_env
+from bake import command, console, spawn_env
+from bakelib import EnvBakebook, EnvBakebooks, GcpLandingZoneEnv
 
 LEAF = Path(__file__).parent
 OBJECT_STORE_LEAF = LEAF.parents[1] / "undercurrents" / "platform" / "object-store"
@@ -50,9 +51,9 @@ def store_keys(aws_config: Path) -> dict[str, str]:
     }
 
 
-class SiteBakebook(Bakebook):
+class BaseSiteBakebook(EnvBakebook[GcpLandingZoneEnv]):
     image_registry: str = ""
-    env: Literal["d", "n", "p"] = "d"
+    site_folder: str
 
     def _node(
         self,
@@ -122,7 +123,7 @@ class SiteBakebook(Bakebook):
             **self._keys(),
             "S3_ENDPOINT": s3_endpoint,
             "EXP_BUCKET": exp_bucket,
-            "ENV": self.env,
+            "ENV": str(self.env),
             "ASTRO_TELEMETRY_DISABLED": "1",
         }
         self._node("build", env, network=network, out=out)
@@ -159,4 +160,25 @@ class SiteBakebook(Bakebook):
             shutil.rmtree(aws_config.parent, ignore_errors=True)
 
 
-bakebook = SiteBakebook()
+class SiteD(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("d")
+    site_folder: str = "d"
+
+
+class SiteN(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("n")
+    site_folder: str = "n"
+
+
+class SiteP(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("p")
+    site_folder: str = ""
+
+
+class Site(EnvBakebooks[BaseSiteBakebook]):
+    d: BaseSiteBakebook = SiteD()
+    n: BaseSiteBakebook = SiteN()
+    p: BaseSiteBakebook = SiteP()
+
+
+bakebook = Site.get()
