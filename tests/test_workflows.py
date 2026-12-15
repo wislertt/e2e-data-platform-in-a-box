@@ -132,23 +132,32 @@ def test_ci_reads_the_deploy_labels_when_it_runs() -> None:
     assert job["permissions"]["pull-requests"] == "read"
 
 
-def test_ci_deploys_d_only_with_the_deploy_d_label_and_only_after_e2e_passes() -> None:
-    job = load(WORKFLOWS / "ci.yml")["jobs"]["deploy-d"]
+ENVS = ["d", "n", "p"]
+
+
+@pytest.mark.parametrize("env", ENVS)
+def test_ci_deploys_an_env_only_with_its_label_and_only_after_e2e_passes(
+    env: str,
+) -> None:
+    job = load(WORKFLOWS / "ci.yml")["jobs"][f"deploy-{env}"]
     condition = job["if"]
 
     assert job["uses"] == "$/.github/workflows/deploy-env.yml"
-    assert job["with"]["env"] == "d"
+    assert job["with"]["env"] == env
     assert {"e2e", "check-deploy-env-labels"} <= needs_of(job)
     assert "needs.check-deploy-env-labels.outputs.labels" in condition
-    assert "'deploy-d'" in condition
+    assert f"['deploy-{env}']" in condition
+    for other in set(ENVS) - {env}:
+        assert f"'deploy-{other}'" not in condition
     assert "github.event.pull_request.labels" not in condition
     # a status function in `if` would run the deploy after a failed or skipped e2e
     for status in ("always()", "failure()", "cancelled()"):
         assert status not in condition
 
 
-def test_a_pr_deploy_owns_the_lock_as_its_pr_and_never_releases_it() -> None:
-    job = load(WORKFLOWS / "ci.yml")["jobs"]["deploy-d"]
+@pytest.mark.parametrize("env", ENVS)
+def test_a_pr_deploy_owns_the_lock_as_its_pr_and_never_releases_it(env: str) -> None:
+    job = load(WORKFLOWS / "ci.yml")["jobs"][f"deploy-{env}"]
 
     # the owner shared-pr-unlock.yml releases when the PR closes or loses the label
     assert (
@@ -156,6 +165,44 @@ def test_a_pr_deploy_owns_the_lock_as_its_pr_and_never_releases_it() -> None:
         == "refs/pull/${{ github.event.pull_request.number }}/merge"
     )
     assert job["with"].get("release_lock", False) is False
+
+
+def cd_deploy() -> dict[str, Any]:
+    (job,) = [
+        job
+        for job in load(WORKFLOWS / "cd.yml")["jobs"].values()
+        if job.get("uses") == "$/.github/workflows/deploy-env.yml"
+    ]
+    return job
+
+
+def test_main_deploys_d_n_and_p_from_one_matrix_where_one_failure_stops_no_other() -> (
+    None
+):
+    job = cd_deploy()
+
+    assert job["strategy"]["matrix"] == {"env": ENVS}
+    assert job["strategy"]["fail-fast"] is False
+    assert job["with"]["env"] == "${{ matrix.env }}"
+
+
+def test_main_deploys_only_from_main_on_the_logical_date_computed_once() -> None:
+    jobs = load(WORKFLOWS / "cd.yml")["jobs"]
+    job = cd_deploy()
+
+    assert jobs["logical-date"]["uses"] == "$/.github/workflows/logical-date.yml"
+    assert needs_of(job) == {"logical-date"}
+    assert (
+        job["with"]["logical_date"] == "${{ needs.logical-date.outputs.logical_date }}"
+    )
+    assert job["if"] == "${{ github.ref == 'refs/heads/main' }}"
+
+
+def test_a_main_deploy_owns_the_lock_as_its_commit_and_releases_it() -> None:
+    job = cd_deploy()
+
+    assert job["with"]["lock_owner"] == "${{ github.sha }}"
+    assert job["with"]["release_lock"] is True
 
 
 def test_ci_computes_the_logical_date_once_as_yesterday_in_utc() -> None:
@@ -170,11 +217,12 @@ def test_ci_computes_the_logical_date_once_as_yesterday_in_utc() -> None:
 
     assert jobs["logical-date"]["uses"] == "$/.github/workflows/logical-date.yml"
     assert "date -u -d yesterday +%F" in step["run"]
-    assert "logical-date" in needs_of(jobs["deploy-d"])
-    assert (
-        jobs["deploy-d"]["with"]["logical_date"]
-        == "${{ needs.logical-date.outputs.logical_date }}"
-    )
+    for env in ENVS:
+        assert "logical-date" in needs_of(jobs[f"deploy-{env}"])
+        assert (
+            jobs[f"deploy-{env}"]["with"]["logical_date"]
+            == "${{ needs.logical-date.outputs.logical_date }}"
+        )
 
 
 def test_every_stage_runs_the_logical_date_it_was_given_and_never_reads_the_clock() -> (
@@ -233,6 +281,9 @@ def test_only_the_lock_unlock_and_publish_jobs_and_their_callers_write_contents(
     # a called workflow cannot exceed its caller's permissions, so callers grant them too
     assert contents_writers(WORKFLOWS) - MANAGED_WRITERS == {
         ("ci.yml", "deploy-d"),
+        ("ci.yml", "deploy-n"),
+        ("ci.yml", "deploy-p"),
+        ("cd.yml", "deploy"),
         ("deploy-env.yml", "lock"),
         ("deploy-env.yml", "publish"),
         ("deploy-env.yml", "release-lock"),
