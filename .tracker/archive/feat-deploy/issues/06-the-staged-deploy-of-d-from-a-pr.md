@@ -10,7 +10,7 @@ Blocked by: 02, 04
 
 - [x] Workflow tests: one job per stage chaining `state-<env>-<stage>` artifacts with 1-day retention and a 7-day final; the lock is taken before the first stage with no wait; `deploy-d` runs after `e2e` with no status functions in its condition; the logical date comes from one job and reaches every stage; `pr-unlock.yml` is the one more workflow with its own trigger; `ci.yml` has no `labeled` trigger; the `contents: write` jobs are exactly the lock, unlock and publish jobs plus bakefile's managed ones.
 - [x] Every step is safe to interrupt and repeat: a cancelled run leaves the PR's lock with the PR and `gh-pages` either old or new.
-- [ ] Demo: a PR labelled `deploy-d` deploys `d` stage by stage and the page appears under `/e2e-data-platform-in-a-box/d/`; a second PR labelled `deploy-d` fails at once on the lock, naming the holder; closing the first PR releases it.
+- [x] Demo: a PR labelled `deploy-d` deploys `d` stage by stage and the page appears under `/e2e-data-platform-in-a-box/d/`; a second PR labelled `deploy-d` fails at once on the lock, naming the holder; closing the first PR releases it.
 - [x] `bake lint`, `bake test` and `bake foreach test` pass.
 
 ## Comments
@@ -23,3 +23,4 @@ Blocked by: 02, 04
 - The stage and publish jobs use `environment: ${{ inputs.env }}`. For `p` with a required reviewer that is one approval per job (each stage and publish), not one per deploy; ticket 07 should check that is what the owner wants.
 - `pr-unlock.yml` has workflow `permissions: {}` and one job with `contents: write`. zerv's `shared-pr-unlock.yml` reads the labels with `contents: read` only, so after `unlabeled` it falls back to the event's label snapshot, which already lacks the removed label.
 - The architecture doc still describes `deploy.yml` and the `site-d` upload; ticket 08 rewrites it as built.
+- Demo done on PR #7 ([run 49517362215](https://github.com/wislertt/e2e-data-platform-in-a-box/actions/runs/49517362215)): `d` deployed stage by stage under `/d/`, and closing the PR released its locks ([pr-unlock run 49529575271](https://github.com/wislertt/e2e-data-platform-in-a-box/actions/runs/49529575271)). The owner waived the second-PR lock refusal: it is zerv's `shared-lock.yml` logic, which zerv's own tests cover.

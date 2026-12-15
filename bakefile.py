@@ -31,8 +31,10 @@ from bakelib import (
     PythonSpace,
     RenovateSpace,
     SecurityGitHubActionsSpace,
+    TestStep,
+    TestSteps,
+    TestTier,
     ZervFlowFactory,
-    params,
 )
 from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
@@ -309,14 +311,27 @@ class BaseRootBakebook(
             | site,
         )
 
-    def test(self, durations: params.DurationsOption = None) -> None:
-        self._test(
-            tests_paths=["tests/", "bakelib_next/tests/"],
-            coverage_report=False,
-            # the e2e test needs Docker and runs in its own CI job
-            extra_args="--ignore=tests/e2e",
-            durations=durations,
+    def _get_test_folders(self) -> dict[TestTier, str]:
+        # the default would put tests/e2e in the unit tier; _get_test_steps adds the root's own step
+        return {}
+
+    def _get_test_steps(self, **options: object) -> TestSteps:
+        durations = options.get("durations")
+        unit = TestStep(
+            partial(
+                self._test,
+                tests_paths=["tests/", "bakelib_next/tests/"],
+                coverage_report=False,
+                # the e2e test needs Docker and runs in its own CI job
+                extra_args="--ignore=tests/e2e",
+                durations=durations if isinstance(durations, int) else None,
+            ),
+            at="test",
+            tier="unit",
+            fold=False,
+            help="Run the tests in tests/ and bakelib_next/tests/, without tests/e2e",
         )
+        return super()._get_test_steps(**options).add({"pytest-unit": unit})
 
     def _get_mise_tools(self) -> set[str]:
         return super()._get_mise_tools() | {"lychee", "aws-cli"}
