@@ -1,0 +1,27 @@
+name: logical-date
+
+on:
+    workflow_call:
+        outputs:
+            logical_date:
+                description: "Yesterday in UTC, as YYYY-MM-DD"
+                value: ${{ jobs.logical-date.outputs.logical_date }}
+
+permissions: {}
+
+defaults:
+    run:
+        shell: bash
+
+jobs:
+    logical-date:
+        name: logical-date
+        runs-on: ubuntu-24.04-arm
+        timeout-minutes: 5
+        outputs:
+            logical_date: ${{ steps.yesterday.outputs.logical_date }}
+        steps:
+            # a deploy's one wall clock read; every stage gets the date as input
+            - name: yesterday
+              id: yesterday
+              run: echo "logical_date=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"
