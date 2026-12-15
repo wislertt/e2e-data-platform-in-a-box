@@ -1,6 +1,6 @@
 # Architecture
 
-What exists today comes from three PRs. P0 PR 01 built the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next`. P0 PR 03 built the object store with its pinned images, started and stopped by `bake up` and `bake down`. P0 PR 16 built the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, the site leaf's export and page, `bake e2e` with stages `2-batch` and `5-site`, the e2e CI job, and the `deploy-d` label that publishes the page to Pages under `/d/`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
+What exists today comes from four PRs. P0 PR 01 built the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next`. P0 PR 03 built the object store with its pinned images, started and stopped by `bake up` and `bake down`. P0 PR 16 built the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, the site leaf's export and page, `bake e2e` with stages `2-batch` and `5-site`, and the e2e CI job. P0 PR 10 built the deploys: one Env Bakebook per environment, the site under the repo's Pages prefix, `bake handoff save` and `load`, the staged deploy of `d`, `n` and `p` under the environment lock from a PR label or a push to `main`, and the secrets list in `fnox.toml`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
 How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
@@ -93,7 +93,6 @@ undercurrents/
    observability/          Grafana dashboards, alerts, DLQ monitors
    orchestration/          Python: Airflow 3 DAGs
    platform/               HCL + YAML: Compose profiles, Terraform projects core/, streaming/, observability/, one leaf per component
-   security/               the secrets list: every secret by name and purpose
 bakelib_next/              Python: generic bake code meant to port to bakefile's bakelib (exists)
 ```
 
@@ -101,7 +100,7 @@ bakelib_next/              Python: generic bake code meant to port to bakefile's
 - The scoring service closes a loop: the Go service in `generation/` calls it at payment time.
 - Spin-up order: platform, generation, producer 1, 2, 3, consumer. The stage numbers of `bake e2e` encode it.
 - A stage has no folder. Each producer or consumer job lives in its owner's leaf, and a stage is an entry in the root `bake e2e`'s stage list that names the leaf commands it runs. Where a stage's Compose profile lives is decided in PR 07, the first stage with services of its own.
-- Security holds only the secrets list (PR 10) at first; CI scanning is the managed security workflow, which exists. The rest has no folder yet: pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
+- Security has no folder: the secrets list is the root `fnox.toml` (see "Secrets"), and CI scanning is the managed security workflow. The rest has no home yet: pinned actions, secrets in GitHub Environments, PII tags in OpenMetadata, the masker and its boundary test.
 
 Languages: Go, Java, Python, TypeScript, SQL, HCL. Rejected: Scala (fading for Spark, removed from Flink 2.0's APIs); Rust (absent from data engineering postings, and Java covers the connector).
 
@@ -313,15 +312,17 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
 
 ## bake
 
-The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03) and `e2e` and `publish-site` (P0 PR 16); every other root command is planned, built in the PR named beside it.
+The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root commands `up`, `down` and `console` (P0 PR 03), `e2e` and `publish-site` (P0 PR 16), and `handoff save` and `handoff load` (P0 PR 10); every other root command is planned, built in the PR named beside it.
 
 - Root bakebook: `ZervFlowFactory`, `PythonSpace`, `MetaBakebook`, `PreCommitSpace`, `LocalMarkdownTrackerFactory`, `SecurityGitHubActionsSpace`, and `GlossaryLayoutFactory` from `bakelib_next`. They write the Steering files, the tracker layout and the managed `ci.yml`, `cd.yml`, `lint.yml`, `test.yml`, `semantic-pull-request.yml` and `security.yml`. `bake lint` also checks every relative link and anchor between the Markdown files, offline.
 - Each leaf folder of the tree is a SubBakebook with its own environment, listed in the root bakebook's `sub_bakebooks`. Leaves are linted and tested through `bake foreach lint` and `bake foreach test`, locally and in CI (`.github/workflows/foreach-lint.yml` and `foreach-test.yml`), so a leaf needs no root command of its own. Before `bake foreach` and before `e2e` calls a leaf, the root bakebook runs `uv sync` in each Python leaf that has no `.venv` yet: without one, `uv python find` walks up to the root's `.venv`, and bake loads the leaf's bakefile there, where the leaf's own package is missing. A leaf that runs jobs but is not core (`producer/1-ingestion/batch-ingest`, `consumer/site`) is listed in `sub_bakebooks` as one of `JOB_LEAVES`, not in `CORE_LEAVES`.
 - The site leaf's `lint` (`tsc --noEmit`) and `test` (`node --test`) run in its pinned Node image on a copy of the leaf, installed with `npm ci --ignore-scripts` from the committed `package-lock.json`. Its `test` starts the object store in a Compose project of its own (`dpbox-test-<random>`) through the object store leaf's `up`, runs the tests in a container on the network the leaf's `network` prints, and stops it again with `down --volumes`.
 - `up` and `down` start and stop the core only; `up <stage>` (PR 07) adds one stage on top. `up` is a stepped command (one step per core component) that calls each component leaf's own `up`, which writes the leaf's image env file first; `down [--volumes]` stops the whole shared Compose project at once. A leaf's own `down` stops only the services in its own Compose file, without `--remove-orphans`, so other components keep running. Each later core component adds its leaf to `CORE_LEAVES` in the root `bakefile.py`, which gives `up` one more step. `console` prints the URL and login of the object store's web console, from the leaf's own `console`. The object store leaf's `up` also writes a gitignored `.aws/config` with the store's keys and current S3 endpoint, and `mise.toml` points `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` at it, so `aws` inside the repo reaches the local store. Then it creates the platform's missing buckets for `ENV` (see "Platform config"). The leaf's `network` prints, as JSON, the Docker network the store runs on and its S3 endpoint on that network, for a leaf that runs containers beside the store; the root reads the same two values from the `object_store` package.
+- The root, the site leaf and the object store leaf each pick their per-environment values from `ENV` through Env Bakebooks (see "Environments and CI"); a leaf that does not read `ENV` (the batch ingestion leaf) has none.
 - `e2e [STAGE] --logical-date YYYY-MM-DD` runs one logical date through the stages (see "Running end to end").
+- `handoff save --to DIR` and `handoff load --from DIR` carry the core's volumes between stage jobs (see "Handoff between stages").
 - `publish-site --site DIR` publishes a built site to `ENV`'s `site_folder` of `origin`'s `gh-pages` branch with `bakelib_next.pages` (see "Environments and CI"); `p`'s folder is the root.
-- Planned root commands: `github-settings` (PR 10), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- Planned root commands: `github-settings` (PR 18), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -348,9 +349,9 @@ A stage is named `<number>-<short name>` (`2-batch`) everywhere: Compose profile
 - It runs `bake up` only when the core's object store is not running, and `bake down` (never `--volumes`) afterwards only if it ran `bake up`, also when a stage fails. It never deletes data, so a second logical date builds on the first.
 - It builds the bucket names from the platform config and reads the store's S3 endpoint, and hands both to each job, with the store's keys through `AWS_CONFIG_FILE`; jobs build no names.
 - `2-batch` runs the batch ingestion leaf's `write-hello`: one Parquet row (`greeting`, `_logical_date`, `_loaded_at`, `_source`) at `hello/_logical_date=YYYY-MM-DD/part-0.parquet` in `bkt-<env>-pay-raw-<suffix>`, over S3 only. If that day's path already holds an object it writes nothing, so a rerun keeps the original `_loaded_at`; a missing bucket fails the run. PR 07 replaces the writer with Spark.
-- `5-site` runs the site leaf's `export`, then its `build`, each in the site leaf's pinned Node image (`consumer/site/images.yaml`, named through `IMAGE_REGISTRY`) on the core's Compose network. The root passes the site leaf that network and the store's endpoint on it (`http://store:9000`), both from the object store leaf. `export` reads every `hello/*/*.parquet` object in the `raw` bucket with DuckDB's Node package (`@duckdb/node-api`) and writes them, ordered by `_logical_date`, to `exp__hello.parquet` in `bkt-<env>-pay-exp-site-<suffix>`, replacing the last export. `build` runs `astro build`: the page reads the export with DuckDB at build time and shows the row count and the last logical date, in elements with the test ids `row-count` and `last-logical-date`, under the base path for `ENV` (`/d/`, `/n/`, or `/` for `p`). The root has `build` write the site to the gitignored `consumer/site/build/<compose project>/` (`built_site_dir` in the root `bakefile.py`), so two worktrees never overwrite each other's. PRs 08 and 09 read the export from Trino and add DuckDB-WASM and Plot to the page.
+- `5-site` runs the site leaf's `export`, then its `build`, each in the site leaf's pinned Node image (`consumer/site/images.yaml`, named through `IMAGE_REGISTRY`) on the core's Compose network. The root passes the site leaf that network and the store's endpoint on it (`http://store:9000`), both from the object store leaf. `export` reads every `hello/*/*.parquet` object in the `raw` bucket with DuckDB's Node package (`@duckdb/node-api`) and writes them, ordered by `_logical_date`, to `exp__hello.parquet` in `bkt-<env>-pay-exp-site-<suffix>`, replacing the last export. `build` runs `astro build --base <base>`: the page reads the export with DuckDB at build time and shows the row count and the last logical date, in elements with the test ids `row-count` and `last-logical-date`. The base is the repo's Pages prefix plus `ENV`'s `site_folder`: `/e2e-data-platform-in-a-box/d/`, `/e2e-data-platform-in-a-box/n/`, or `/e2e-data-platform-in-a-box/` for `p`. The prefix is one value, `site_base_prefix` in the root `bakefile.py`, which the root passes to the site leaf as `SITE_BASE_PREFIX`; a custom domain later sets it to `/`. Locally the page builds under the same base, so the e2e test checks the links Pages serves. The root has `build` write the site to the gitignored `consumer/site/build/<compose project>/` (`built_site_dir` in the root `bakefile.py`), so two worktrees never overwrite each other's. PRs 08 and 09 read the export from Trino and add DuckDB-WASM and Plot to the page.
 
-A run ends at the built page; `bake e2e` publishes nothing. In CI, a PR labelled `deploy-d` publishes the page the e2e job built and checked, under `/d/` on the repo's Pages URL, through `bake publish-site` (see "Environments and CI").
+A run ends at the built page; `bake e2e` publishes nothing. A deploy runs each stage as its own CI job and publishes the last stage's page through `bake publish-site` (see "Environments and CI").
 
 Each stage's own services (from PR 07) start, work and stop in turn inside the run.
 
@@ -374,7 +375,7 @@ Each stage's own services (from PR 07) start, work and stop in turn inside the r
 
 ### Handoff between stages
 
-Built in P0 PR 10 (the object store and Polaris's Postgres between CI jobs); the OLTP dump joins in P1.
+Built in P0 PR 10 (every volume of the core's Compose project); Polaris's Postgres joins with PR 05 and the OLTP dump in P1.
 
 Everything a stage writes ends up as files in a few Docker volumes:
 
@@ -382,7 +383,13 @@ Everything a stage writes ends up as files in a few Docker volumes:
 - Polaris's Postgres volume: the catalog (which tables exist, their current snapshot).
 - A `pg_dump` of the OLTP Postgres and the simulator's position (seed, calendar date).
 
-Locally the core services stay up and the volumes stay on disk, so nothing moves. In CI a job stops the services, tars the volumes and uploads them as an Actions artifact; the next job restores them and starts on top. Services are always stopped (or dumped) before their files are copied, so the copy is consistent. Kafka, Flink checkpoints and OpenSearch are not carried: each finishes inside its own stage.
+Locally `bake e2e` without a stage moves nothing: the volumes stay on disk between stages. To carry them to another job or machine, two root commands work the same locally and in CI, with `bakelib_next.handoff`:
+
+- `bake handoff save --to DIR` runs `bake down` (no `--volumes`), then writes one `<volume>.tar` per Docker volume labelled with the core's Compose project into `DIR`, which must be absent or empty. Services are always stopped (or dumped) before their files are copied, so the copy is consistent.
+- `bake handoff load --from DIR` refuses while the project has any container, running or stopped, then replaces the project's volumes with the archives in `DIR`. The next `bake e2e <stage>` starts the core on top of them.
+- The archive is named by the Compose volume key, not the project, so save and load may run under different project names. A new volume in the core joins the handoff with no change to it. The tar runs in the BusyBox image pinned in the root `images.yaml`.
+
+In CI each stage job of a deploy loads the previous stage's artifact, runs its stage, saves and uploads its own (see "Environments and CI"). Kafka, Flink checkpoints and OpenSearch are not carried: each finishes inside its own stage.
 
 ### Stages run on their own
 
@@ -441,7 +448,7 @@ Built in P0 PR 11.
 
 Built in P0 PR 03 (the object store's pin file, its env file and the Renovate config) and PR 12 (the mirror and the dependency checks).
 
-- Each component leaf pins its own images as `name:tag@digest` in its own pin file (the object store's is `undercurrents/platform/object-store/src/object_store/images.yaml`, the site's `consumer/site/images.yaml`); the Iceberg jar versions go in the pin file of the leaf that uses them. Each PR adds only the images its own components start. The leaf's `up` writes a gitignored env file from its pin file before it starts Compose, so local runs and CI pull the same digests. The site leaf starts no Compose service: it names its Node image with `docker run`, from its pin file and `IMAGE_REGISTRY`. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
+- Each component leaf pins its own images as `name:tag@digest` in its own pin file (the object store's is `undercurrents/platform/object-store/src/object_store/images.yaml`, the site's `consumer/site/images.yaml`, and the root's `images.yaml` holds the BusyBox image of `bake handoff`); the Iceberg jar versions go in the pin file of the leaf that uses them. Each PR adds only the images its own components start. The leaf's `up` writes a gitignored env file from its pin file before it starts Compose, so local runs and CI pull the same digests. The site leaf starts no Compose service: it names its Node image with `docker run`, from its pin file and `IMAGE_REGISTRY`. Each image is named `<IMAGE_REGISTRY>/<repository>:<tag>@<digest>`; an empty `IMAGE_REGISTRY` names the pinned upstream refs, for use before the mirror exists.
 - Each leaf's tests run a guard over the leaf's own folder: it fails on a Compose service with a hard-coded image or an `IMAGE_*` variable the leaf's pin file does not define. The pin code lives inline in the object store leaf until a second component needs it (PR 05), when it moves to shared code; until then no guard covers a Compose file outside a leaf that has the code.
 - A mirror job copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. It collects the pins from every leaf's pin file, and runs when a pin file changes and weekly. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
@@ -463,38 +470,60 @@ Any component can die (MinIO's community edition did), so each is swappable from
 
 ## Environments and CI
 
-The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). From P0 PR 16, `ci.yml` also calls `e2e.yml` on every PR: one job on `ubuntu-24.04-arm`, with no secrets, runs the root e2e test (`tests/e2e/`: `bake e2e` for 2026-01-01 and 2026-01-02, then a rerun of 2026-01-02, checking the page's row count and last logical date) and uploads the built site, under base `/d/`, as the artifact `site-d`. The root `bake test` skips `tests/e2e/`, which needs Docker. When the PR carries the `deploy-d` label, `ci.yml`'s `deploy-d` job calls `deploy.yml` after `e2e` passes: its one job downloads `site-d` and runs `bake publish-site --site <dir>` with `ENV=d`, which replaces `d/` on the `gh-pages` branch (see the list below). A failed or skipped `e2e` skips the deploy, so a page that failed its checks is never published. `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so after adding the label a rerun of the PR's CI deploys without a push. Every push to a labelled PR redeploys. That deploy job and its caller in `ci.yml` are the only jobs of this repo's own with `contents: write`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs. There is no env lock yet. Until PR 10's settings task, the `deploy-d` label and Pages serving from the `gh-pages` branch are set up by hand. The env locks, `n` and `p`, and deploys from `main` are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
+The CI pattern and its `lint` and `test` jobs exist (P0 PR 01). From P0 PR 16, `ci.yml` also calls `e2e.yml` on every PR: one job on `ubuntu-24.04-arm`, with no secrets, runs the root e2e test (`tests/e2e/`: `bake e2e` for 2026-01-01 and 2026-01-02, then a rerun of 2026-01-02, checking the page's row count, last logical date and that every absolute link starts with `d`'s base; then `2-batch`, `bake handoff save`, `bake down --volumes`, `bake handoff load` and `5-site`, the handoff a deploy performs, run in one job). It gates every PR deploy and uploads nothing. The root `bake test` skips `tests/e2e/`, which needs Docker. Deploys are built in P0 PR 10, `p`'s state in PR 11 and the daily schedule in PR 15.
+
+Every deploy is a staged run of one logical date into one environment, ending in that environment's site on Pages. `deploy-env.yml` (`workflow_call` only) deploys one environment, with inputs `env`, `logical_date`, `lock_owner` and `release_lock`. Its jobs, in order:
+
+1. `lock` takes the environment lock through zerv's `shared-lock.yml`, keyed by the env, with the wait timeout 0: when another owner holds it, the deploy fails at once and names the holder.
+2. One job per stage, `stage-2-batch` then `stage-5-site`, on `ubuntu-24.04-arm`: `bake handoff load` from the previous stage's artifact (none for the first stage), `bake e2e <stage> --logical-date D`, `bake handoff save`, upload. Each stage but the last uploads `state-<env>-<stage>` with 1-day retention. The last uploads `state-<env>-final` with 7-day retention instead, plus the built site as `site-<env>` with 1-day retention. A new stage needs a new job.
+3. `publish` downloads `site-<env>` and runs `bake publish-site`.
+4. `release-lock` releases the lock through zerv's `shared-unlock.yml` when the caller sets `release_lock`, whatever happened before it, and leaves alone a lock another owner holds.
+
+- The stage jobs and `publish` run in the GitHub Environment named after the env, so a `p` deploy waits for its required approval, once per job. Each sets `COMPOSE_PROJECT_NAME=dpbox-<env>`, and every artifact name carries the env, so deploys of different envs in one run never collide.
+- A PR deploys through `ci.yml`: one job per label, `deploy-d`, `deploy-n` and `deploy-p` (a job-level `if` cannot read a matrix), each after `e2e`, `check-deploy-env-labels` and `logical-date`, with no status function in its condition, so a failed or skipped `e2e` skips the deploy. The PR owns the lock as `refs/pull/<number>/merge` and keeps it across pushes; `pr-unlock.yml` releases it when the PR closes or loses the label.
+- A push to `main` deploys through `cd.yml`'s `deploy`, which runs only on `refs/heads/main` (`workflow_dispatch` can name any branch): one matrix over `d`, `n` and `p` with `fail-fast: false`, owning the lock as the commit SHA and releasing it at the end. It runs beside `cd.yml`'s other jobs without waiting for them. When a PR holds an env's lock, that env fails at once and the others go on; to recover, remove the PR's label, which releases its lock, and rerun the failed job.
+- The logical date is computed once per caller, as yesterday in UTC, by `logical-date.yml`, which `ci.yml` and `cd.yml` both call, and reaches every stage as input. It is the deploy's one wall-clock read.
+- `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so a new label takes effect on the next push or a rerun of the PR's CI. Every push to a labelled PR redeploys.
+- Every deploy step is safe to interrupt and to repeat: the lock is owned by the PR or the commit, publishing is one leased push, and artifacts are written whole.
+- Jobs with `contents: write`: `lock`, `publish` and `release-lock` in `deploy-env.yml`, their callers in `ci.yml` and `cd.yml`, and `pr-unlock.yml`'s `unlock`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs.
+- Until PR 18's settings task, the `deploy-` labels, the `n` and `p` GitHub Environments with the approval on `p`, and Pages serving from the `gh-pages` branch are set up by hand.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
-| Env | Data                                                                                     | Runs                                                                                           | Site  |
-| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----- |
-| `d` | masked from `p` on every deploy (`--scale 0.1`), final state as a 7-day Actions artifact | PR code, small volume, no AI stage                                                             | `/d/` |
-| `n` | replicated from `p` on every deploy (`--scale 1`), 7-day Actions artifact                | milestone candidate, all stages, write-audit-publish; `stg`, `dim`, `fact` compared with `p`'s | `/n/` |
-| `p` | persistent release-asset snapshot, always protected; the simulator writes here           | milestone code on `main`; GitHub Environment with required approval, holds the Claude key      | root  |
+| Env | Data                                                                                     | Runs                                                                                           | Site                             |
+| --- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
+| `d` | masked from `p` on every deploy (`--scale 0.1`), final state as a 7-day Actions artifact | PR code, small volume, no AI stage                                                             | `/e2e-data-platform-in-a-box/d/` |
+| `n` | replicated from `p` on every deploy (`--scale 1`), 7-day Actions artifact                | milestone candidate, all stages, write-audit-publish; `stg`, `dim`, `fact` compared with `p`'s | `/e2e-data-platform-in-a-box/n/` |
+| `p` | persistent release-asset snapshot, always protected; the simulator writes here           | milestone code on `main`; GitHub Environment with required approval, holds the Claude key      | `/e2e-data-platform-in-a-box/`   |
 
 - `p` and `n` sit inside the sensitive data boundary; `d` sits outside it.
-- In P0, before stage 0 exists, `d` and `n` start from the seed on every deploy.
-- Locally `ENV` defaults to `d` (bakelib's lowest priority) with the local backend. Custom `BaseEnv` with `("d", "n", "p")` and one Env Bakebook each.
-- Pages uses the `gh-pages` branch deploy mode so `/d/` and `/n/` can live beside the root.
+- In P0 every deploy starts from the seed: `d` and `n` until stage 0 exists, `p` until its state arrives in PR 11.
+- The site's path is the repo's Pages prefix, `/e2e-data-platform-in-a-box/` (`site_base_prefix` in the root `bakefile.py`), plus the env's `site_folder`. Pages allows one custom domain per repo, so a custom domain later keeps a folder per env and sets the prefix to `/`.
+- The env set is bakelib's `GcpLandingZoneEnv` preset, used as is. It ranks `d` lowest, so an unset `ENV` runs as `d`, locally with the local backend.
+- The root, the site leaf and the object store leaf take the shape of run-abc's service leaves: a `Base…` bakebook with everything shared, `…D`, `…N` and `…P` subclasses that differ only in `env` and their per-environment fields, grouped in an `EnvBakebooks[Base…]` with attributes `d`, `n` and `p`, and the module's `bakebook` chosen by the group's `get()`. A group of only `d`, `n` and `p` refuses any other `ENV` at load, the preset's other codes included, naming the three. Each leaf keeps its own group, so it still moves to its own repo unchanged.
+- A per-environment value is a field, not a branch on the env: `site_folder` (`d`, `n`, or empty for `p`) on the root and the site leaf so far, and P1's scale and refresh kind next. `GcpLandingZoneEnv("d") == "d"` is false, so code that needs the plain code uses `str(env)`, as `object_store.env_code` does for the naming functions.
+- Pages uses the `gh-pages` branch deploy mode so `d/` and `n/` can live beside the root.
 - `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16; the root for `p` from PR 10), called by the root `bake publish-site`.
-- GitHub settings (labels, rulesets, Pages mode, the `d`, `n` and `p` environments, the approval on `p`) come from an idempotent `bake github-settings` task with `gh` and a dry run, kept in `bakelib_next/`.
+- GitHub settings (labels, rulesets, Pages mode, the `d`, `n` and `p` environments, the approval on `p`) come from an idempotent `bake github-settings` task (PR 18) with `gh` and a dry run, kept in `bakelib_next/`.
 
 ### Branches and deploys
 
-The branch model is in use from P0 PR 01; deploys arrive in PR 10.
+The branch model is in use from P0 PR 01; deploys from P0 PR 10.
 
 - `main` holds only milestones. `develop` branches from `main`, features branch from `develop` and squash-merge into it. At a milestone, `develop` squash-merges into `main`, is deleted, and is recreated from `main`, so the two never need syncing.
 - A milestone is a phase cut line (P0 to P4), one squash commit and one release on `main`. A phase split into two specs may add a sub-milestone.
-- Every branch opens a PR at once, so CI runs on it. A `deploy-d`, `deploy-n` or `deploy-p` label deploys that PR's code to the environment and holds the zerv env lock until the PR closes or loses the label. A push to `main` deploys `d`, `n` and `p`.
+- Every branch opens a PR at once, so CI runs on it. A `deploy-d`, `deploy-n` or `deploy-p` label deploys that PR's code to the environment and holds its environment lock until the PR closes or loses the label. A push to `main` deploys `d`, `n` and `p` (see "Environments and CI").
 - `deploy-p` speeds up the early work and is removed once things settle; `deploy-d` and `deploy-n` stay.
 
 ### Secrets
 
-Built in P0 PR 10 (the secrets list).
+Built in P0 PR 10 (the secrets list); the first job that reads a secret wires it up.
 
-- P0 needs no secrets: the mirror pulls anonymously and every other job uses `GITHUB_TOKEN`.
-- Every secret the repo will need is named in one file, read as environment variables, with its purpose: an optional Docker Hub token, the Claude key (P4). That list is the seam for the bakefile backlog item "Secrets from one source: Bitwarden": when it lands, Bitwarden fills those variables, with one seed secret in GitHub.
+- P0 needs no secrets: the mirror pulls anonymously and every other job uses `GITHUB_TOKEN`. A person who clones the repo runs `bake up`, `bake e2e` and the tests with no secret and no Bitwarden setup.
+- The committed root `fnox.toml` names every secret the repo will need, each with a `description` and `if_missing = "ignore"`, so a missing value never fails a run: `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub login for the image mirror, only if anonymous pulls are ever rate-limited) and `ANTHROPIC_API_KEY` (P4's Claude baseline, by manual dispatch in the `p` Environment).
+- Its two providers point at the owner's Bitwarden Secrets Manager: `bw-ci` (project `ci`) and `bw-p` (the `p` Environment's own project). Bitwarden stays the one place the owner's values live; GitHub will only ever hold the seed secret `FNOX_BWS_ACCESS_TOKEN`, as a repo secret for `ci` and a `p` Environment secret for `p`'s project.
+- A cloner supplies a value by exporting its env var, or by pointing the same name at their own vault in `fnox.local.toml`, which the managed `.gitignore`'s `*.local.toml` already ignores.
+- Code reads secrets only as plain env vars; nothing outside `fnox.toml` knows about fnox or Bitwarden. bakefile already ships the Bitwarden support (`FnoxSpace` in bakelib), which the root bakebook takes on when a job first reads a secret, together with the seed secret in GitHub.
 
 ### Environment data
 
@@ -534,15 +563,15 @@ The replicator and masker take two knobs, kept at demo scale:
 
 ### Triggers
 
-The pattern exists (P0 PR 01): only `ci.yml` and `cd.yml` start work, plus `semantic-pull-request.yml` and `security.yml`. The rows below arrive with the PRs that build them, from PR 10 on.
+The pattern exists (P0 PR 01), and the deploy rows and `pr-unlock.yml` from P0 PR 10. The other rows below arrive with the PRs that build them.
 
-Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and a planned PR-unlock workflow that releases the env lock when a PR closes or loses its label. CI cancels a superseded run; CD never cancels. `ci.yml` also runs when a label is added, so a new label takes effect at once; adding any label restarts the PR's CI.
+Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and `pr-unlock.yml`, which releases a PR's environment locks through zerv's `shared-pr-unlock.yml` when the PR closes or loses a `deploy-` label. CI cancels a superseded run, at any point of its deploy; CD never cancels. `ci.yml` has no `labeled` trigger, so adding a label never restarts CI: a label takes effect on the next push or a rerun of the PR's CI.
 
 | Trigger                                    | Runs                                                                                                                                                                                    |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | PR, no label                               | `bake foreach lint`, unit tests, dbt on DuckDB, each changed stage alone on its fixture (path filters), the mirror if a pin file changed, the compat run if the PR touches the platform |
 | `pre-release` label                        | zerv pre-release version, GHCR images with the pre-release tag                                                                                                                          |
-| `deploy-d` / `deploy-n` / `deploy-p` label | full e2e of the PR's code into that env, holding the zerv env lock until the PR closes or is unlabelled                                                                                 |
+| `deploy-d` / `deploy-n` / `deploy-p` label | staged deploy of the PR's code into that env, holding its environment lock until the PR closes or is unlabelled                                                                         |
 | push to `main` (a milestone)               | semantic-release version, GHCR images, deploy `d`, `n`, `p`                                                                                                                             |
 | daily schedule                             | `p`'s next logical date on `main`'s code, state snapshot, site                                                                                                                          |
 | manual dispatch                            | any of the above, plus the Claude baseline and stress runs (`scale`, `rate` inputs)                                                                                                     |

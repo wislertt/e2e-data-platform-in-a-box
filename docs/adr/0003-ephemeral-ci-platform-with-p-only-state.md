@@ -10,7 +10,7 @@ The platform exists only during a run. CI brings it up from Docker images, runs 
 
 State is the set of volumes a run leaves behind: the object store, Polaris's Postgres, a dump of the OLTP Postgres and the simulator's position. Only `p` keeps it between runs, as an asset of one `state` GitHub release. `p` keeps its last 3 assets and can roll back to an older one, so a bad run never forces a rebuild from the seed. `d` and `n` get fresh data from `p` on every deploy and keep their final state only as a 7-day Actions artifact. A state store with a `local` backend (default) and a `github-release` backend gives the same flow with and without GitHub.
 
-Not built yet: P0 PR 10 deploys `d`, `n` and `p` from CI, and PR 11 adds the state store and `p`'s `state` release. Until stage 0 arrives in P1, `d` and `n` start from the seed.
+P0 PR 10 deploys `d`, `n` and `p` from CI, each keeping its final state as a 7-day Actions artifact. Not built yet: PR 11 adds the state store and `p`'s `state` release; until then every deploy starts from the seed, and `d` and `n` do until stage 0 arrives in P1.
 
 ## Considered options
 
