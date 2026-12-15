@@ -9,13 +9,19 @@ editable.repo = "    baseBranchPatterns: [\"develop\"],\n    // `bake update` ow
 
 [managed-content.".github/workflows/cd.yml"]
 template = "bakelib.spaces.github_actions:cd.yml"
-hash = "sha256:deadcdd8eeee488465478db92b3e7f576461d967dc7a8cb48c4115d48518f99a"
+hash = "sha256:917866ba52ebe4bdb2d4af176293ef8a72a193b575ed243056b018e70043fb41"
 editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    logical-date:\n        uses: $/.github/workflows/logical-date.yml\n\n    deploy:\n        needs: logical-date\n        # workflow_dispatch can name any branch; only main deploys\n        if: ${{ github.ref == 'refs/heads/main' }}\n        strategy:\n            fail-fast: false\n            matrix:\n                env: [d, n, p]\n        permissions:\n            contents: write # the lock jobs push and delete the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: ${{ matrix.env }}\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: ${{ github.sha }}\n            release_lock: true\n"
+editable.pin_create_version_prefix_tags_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
+editable.pin_semantic_release_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
+editable.pin_zerv_versioning_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
 
 [managed-content.".github/workflows/ci.yml"]
 template = "bakelib.spaces.github_actions:ci.yml"
-hash = "sha256:ff53e70c46a2bcea6e31c81a0971eaf3d2dcc9561a04b042ef879440d850e10b"
-editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    check-deploy-env-labels:\n        name: check-deploy-env-labels\n        permissions:\n            contents: read\n            pull-requests: read # read the deploy labels of the pull request\n        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@29e461ac442f88b80796177bb743b63fcf9ea30c # v0.8.51\n        with:\n            prefix: \"deploy-\"\n\n    logical-date:\n        uses: $/.github/workflows/logical-date.yml\n\n    deploy-d:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: d\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n\n    deploy-n:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: n\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n\n    deploy-p:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: p\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n            require_approval: true\n"
+hash = "sha256:c0611921e7a99fe13e84cae758ed03bf371b596cc45ca9dcee1b208be219756e"
+editable.checks = "    foreach-lint:\n        uses: $/.github/workflows/foreach-lint.yml\n\n    foreach-test:\n        uses: $/.github/workflows/foreach-test.yml\n\n    e2e:\n        uses: $/.github/workflows/e2e.yml\n\n    check-deploy-env-labels:\n        name: check-deploy-env-labels\n        permissions:\n            contents: read\n            pull-requests: read # read the deploy labels of the pull request\n        uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56\n        with:\n            prefix: \"deploy-\"\n\n    logical-date:\n        uses: $/.github/workflows/logical-date.yml\n\n    deploy-d:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: d\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n\n    deploy-n:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: n\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n\n    deploy-p:\n        needs: [e2e, check-deploy-env-labels, logical-date]\n        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}\n        permissions:\n            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages\n        uses: $/.github/workflows/deploy-env.yml\n        with:\n            env: p\n            logical_date: ${{ needs.logical-date.outputs.logical_date }}\n            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge\n            require_approval: true\n"
+editable.pin_check_pre_release_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
+editable.pin_tag_pre_release_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
+editable.pin_zerv_versioning_wislertt_zerv = "e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56"
 
 [managed-content.".github/workflows/lint.yml"]
 template = "bakelib.spaces.github_actions:lint.yml"
@@ -66,9 +72,9 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:0b411c16773448efeab4b35354a55ca80dc81605d14007e869b711896f0e8c48"
+hash = "sha256:8408a5c133c8b1c32d3b150755480701a38660c42add5f93a2bebbe36253acb5"
 editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
-editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.\n"
+editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.\n- Read `docs/reference/bake.md` before editing a `bakefile.py` or a managed file.\n"
 editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the logical date into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n- Name every bucket, namespace, table and export with a data prefix: `raw`, `int`, `stg`, `fact`, `dim` or `mart`, and `log` or `exp` outside the catalog.\n- Before you open a pull request, also run `bake foreach test`. It runs every leaf's tests and needs Docker running.\n"
 
 [managed-content."CODING_STANDARDS.md"]
@@ -87,7 +93,7 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."docs/agents/debrief.md"]
 template = "bakelib.factories:debrief.md"
-hash = "sha256:638732b8f17778a8c5ba697f73aacd5f3f501266dcc5b154594d73aeb0d25fb6"
+hash = "sha256:83624ca755e107337fdbf7ba1ba2d3802656247c42cbc232bc50c7cba856555c"
 
 [managed-content."docs/agents/domain.md"]
 template = "bakelib.factories:domain.md"
@@ -95,7 +101,7 @@ hash = "sha256:45b9f361afbaedc0b3e897de2f44cbb529e74c14738f7358afc939e2684461f9"
 
 [managed-content."docs/agents/issue-tracker.md"]
 template = "bakelib.factories.tracker:local-markdown-issue-tracker.md"
-hash = "sha256:620380f1a7e585fe88c1a945a333eeecab58616c319225bbececa3e18372b28e"
+hash = "sha256:2ccbd4fda2042ed7d64f7ad127b49d2ed02c96e568a5e0753827be57cc26d0b9"
 
 [managed-content."docs/agents/pstack/LICENSE.md"]
 template = "bakelib.factories:pstack-license.md"
@@ -111,8 +117,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:f11217f7e8fb47381abca5187a5ff91f403c2c240086e796a44e9c86c151a10b"
-editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n\nThe one exception to \"nothing outside it links into it\": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.\n"
+hash = "sha256:7e1b73718e27473f8cb1c18f456e680ad715abf78afe3424dded8225965e1910"
+editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `docs/reference/bake.md`                    | pointed | Implement          | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n\nThe one exception to \"nothing outside it links into it\": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"

@@ -1,4 +1,0 @@
-- **Stale steering**: "Which home for which content" in `docs/agents/steering.md` (managed) says nothing outside the tracker links into it, while `README.md`, `docs/reference/architecture.md` and `docs/adr/0002-airflow-for-platform-flyte-for-ml.md` link to `.tracker/backlog/platform-plan/notes.md`; the exception is now a line in the editable block under the Steering map, not beside the managed rule it qualifies.
-- **Automated checks**: a hand edit to the editable block of `docs/agents/steering.md` passes `bake lint --all-tiers` before `bake mc lock` updates `bake.lock`, so lint does not catch a stale lock.
-- **Repeated work**: found leftover wording of each fix with `grep -rn` over `*.md` (old Airflow mapping, the `raw` SSOT cell, the compat triggers).
-- **Read**: `CONTRIBUTING.md`, `CODING_STANDARDS.md`, `docs/agents/steering.md`, `docs/agents/debrief.md`

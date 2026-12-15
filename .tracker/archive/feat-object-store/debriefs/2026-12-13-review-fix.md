@@ -1,6 +1,0 @@
-- **Stale steering**: `CONTRIBUTING.md`'s only editable block is `repo` under "More to read", so a contributor command cannot sit under "Setup and checks"; the `bake foreach test` rule now lives once in `AGENTS.md` › Rules, and `CONTRIBUTING.md` points to it.
-- **Automated checks**: `bake setup-dev` in a fresh worktree adds `bun = "latest"` to `mise.toml`; the change was reverted, as nothing in the repo uses bun.
-- **Automated checks**: `bake lint` exits 1 on its first run after an edit when `ruff-format` or `ruff-check --fix` rewrites a file, and passes on the rerun.
-- **Navigation**: root `pyproject.toml` now depends on the `object-store` package for `current_project` and `project_down_command`, which root `down` uses to stop the shared Compose project; PR 05's extraction of the component shape should move them.
-- **Navigation**: a leaf's `down` (`undercurrents/platform/object-store/bakefile.py`) runs `docker compose down` on its own Compose file without `--remove-orphans`, so it leaves other components' containers in the shared project; `test_a_leaf_down_keeps_another_components_containers_and_root_down_stops_them_all` checks this.
-- **Read**: `CODING_STANDARDS.md`, `docs/agents/pstack/comment-sicko.md`, `docs/agents/steering.md`, `docs/agents/debrief.md`

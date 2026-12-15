@@ -35,8 +35,16 @@ class Worktree:
         return s3_client(self.compose.store, self.compose.s3_address())
 
 
-def git(*args: str) -> None:
-    subprocess.run(["git", *args], cwd=LEAF, capture_output=True, check=True)
+def git(*args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=LEAF, capture_output=True, text=True, check=True
+    )
+    return result.stdout.strip()
+
+
+def working_tree_commit() -> str:
+    """A commit of HEAD plus the uncommitted changes to tracked files, so the worktrees test them too."""
+    return git("stash", "create") or "HEAD"
 
 
 def running_projects() -> set[str]:
@@ -60,7 +68,7 @@ def remove_project(compose: Compose) -> None:
 def add_worktree(
     stack: ExitStack, path: Path, env: Env, store: ObjectStore
 ) -> Worktree:
-    git("worktree", "add", "--detach", str(path), "HEAD")
+    git("worktree", "add", "--detach", str(path), working_tree_commit())
     stack.callback(git, "worktree", "prune")
     stack.callback(git, "worktree", "remove", "--force", str(path))
     root = worktree_root(path)

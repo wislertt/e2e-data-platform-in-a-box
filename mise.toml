@@ -2,6 +2,8 @@
 # `bake up` writes this file, so `aws` inside the repo reaches the local object store
 AWS_CONFIG_FILE = "{{config_root}}/.aws/config"
 AWS_SHARED_CREDENTIALS_FILE = "{{config_root}}/.aws/config"
+# a worktree otherwise inherits the main checkout's venv from the shell
+VIRTUAL_ENV = false
 
 [tools]
 aws-cli = "latest"

@@ -1,4 +1,0 @@
-- **Automated checks**: `bake lint --all-tiers` reformats with ruff-format and fails on the first run after an edit; a second run passes.
-- **Tool economy**: `uv run` in a worktree warns that `VIRTUAL_ENV` points at the main checkout's `.venv` and builds a new `.venv`; `unset VIRTUAL_ENV` first silences it.
-- **Repeated work**: `tests/e2e/test_handoff.py` stands in for a Compose volume with `name:` by creating a Docker volume with the two Compose labels by hand, since the core's Compose files set no `name:` today.
-- **Read**: `AGENTS.md`, `CODING_STANDARDS.md`, `docs/agents/pstack/comment-sicko.md`, `docs/agents/debrief.md`, `docs/reference/architecture.md`, `.tracker/active/feat-deploy/spec.md`
