@@ -1,12 +1,15 @@
 """The CI pattern: only the entry workflows have their own trigger, CI cancels a superseded run and CD never cancels."""
 
+import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 
-WORKFLOWS = Path(__file__).parents[1] / ".github" / "workflows"
+ROOT = Path(__file__).parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
 ENTRY_WORKFLOWS = {"ci.yml", "cd.yml", "semantic-pull-request.yml", "security.yml"}
 
 
@@ -181,3 +184,24 @@ def test_only_the_deploy_job_and_its_caller_can_write_contents() -> None:
         ("ci.yml", "deploy-d"),
         ("deploy.yml", "deploy"),
     }
+
+
+def test_every_secret_is_optional_and_says_what_it_is_for() -> None:
+    secrets = tomllib.loads((ROOT / "fnox.toml").read_text())["secrets"]
+
+    assert {"DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN", "ANTHROPIC_API_KEY"} <= set(
+        secrets
+    )
+    for name, secret in secrets.items():
+        assert secret.get("if_missing") == "ignore", name
+        assert secret.get("description", "").strip(), name
+
+
+def test_git_ignores_a_local_secrets_list() -> None:
+    result = subprocess.run(
+        ["git", "check-ignore", "--quiet", "--no-index", "fnox.local.toml"],
+        cwd=ROOT,
+        check=False,
+    )
+
+    assert result.returncode == 0

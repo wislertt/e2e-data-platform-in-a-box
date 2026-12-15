@@ -1,6 +1,6 @@
 # 05: The secrets list
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: None (can start immediately)
 
@@ -8,7 +8,12 @@ Blocked by: None (can start immediately)
 
 **Acceptance:**
 
-- [ ] A test reads `fnox.toml` and asserts every secret has `if_missing = "ignore"` and a description.
-- [ ] `fnox.local.toml` is ignored by git, and the managed `.gitignore` still regenerates cleanly.
-- [ ] No code outside `fnox.toml` names fnox or Bitwarden; code reads secrets only as env vars.
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass, with no token set.
+- [x] A test reads `fnox.toml` and asserts every secret has `if_missing = "ignore"` and a description.
+- [x] `fnox.local.toml` is ignored by git, and the managed `.gitignore` still regenerates cleanly.
+- [x] No code outside `fnox.toml` names fnox or Bitwarden; code reads secrets only as env vars.
+- [x] `bake lint`, `bake test` and `bake foreach test` pass, with no token set.
+
+## Comments
+
+- `fnox.local.toml` was already ignored by bakefile's own `*.local.toml` line in the managed `.gitignore`, so no gitignore override was added to `bakefile.py`.
+- The two Bitwarden `project_id` values are placeholders (all zeros, each under a `TODO`): the owner's `ci` and `p` project IDs were not findable. Fill them in before PR 10 merges.
