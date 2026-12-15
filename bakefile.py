@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Unpack
 
 import typer
+import yaml
 from bake import (
     Step,
     SteppedOptions,
@@ -35,6 +36,7 @@ from bakelib import (
 )
 from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib_next.handoff import HandoffError, load_volumes, save_volumes
 from bakelib_next.pages import publish
 from object_store import (
     DEFAULT_OBJECT_STORE,
@@ -58,6 +60,7 @@ CORE_LEAVES = [OBJECT_STORE_LEAF]
 BATCH_INGEST_LEAF = Path("producer/1-ingestion/batch-ingest")
 SITE_LEAF = Path("consumer/site")
 JOB_LEAVES = [BATCH_INGEST_LEAF, SITE_LEAF]
+PIN_FILE = Path(__file__).parent / "images.yaml"
 
 
 class Stage(StrEnum):
@@ -86,6 +89,12 @@ def core_started_if_down(
         down()
 
 
+def busybox_image(registry: str) -> str:
+    """The pinned BusyBox image under `registry`; an empty registry gives the upstream ref."""
+    ref = yaml.safe_load(PIN_FILE.read_text())["images"]["busybox"]
+    return f"{registry}/{ref}" if registry else ref
+
+
 def built_site_dir(project: str) -> Path:
     """Where `5-site` builds the page, one folder per Compose project so two worktrees never share one."""
     return Path(__file__).parent / SITE_LEAF / "build" / project
@@ -108,6 +117,7 @@ class BaseRootBakebook(
     compose_project_name: str = ""
     object_store: str = DEFAULT_OBJECT_STORE
     local_aws_config: str = ""
+    image_registry: str = ""
 
     @stepped_command(help="Start the core of the platform and wait until it is healthy")
     def up(self, **_: Unpack[SteppedOptions]) -> Steps[Step]:
@@ -194,6 +204,42 @@ class BaseRootBakebook(
                     "--out",
                     str(built_site_dir(project)),
                 )
+
+    @command(group_name="handoff", name="save")
+    def handoff_save(
+        self,
+        to: Annotated[Path, typer.Option(help="An empty or new folder to save into")],
+    ) -> None:
+        """Stop the core and write one archive per volume of its Compose project into `--to`."""
+        self.down(volumes=False)
+        try:
+            saved = save_volumes(
+                self._project(), to, busybox_image(self.image_registry)
+            )
+        except HandoffError as error:
+            console.error(str(error), markup=False)
+            raise typer.Exit(1) from error
+        console.echo(f"saved volumes {', '.join(saved)} to {to}", highlight=False)
+
+    @command(group_name="handoff", name="load")
+    def handoff_load(
+        self,
+        source: Annotated[
+            Path,
+            typer.Option("--from", help="The folder `bake handoff save` wrote"),
+        ],
+    ) -> None:
+        """Replace the stopped core's volumes with the archives in `--from`; refuse while the core is running."""
+        try:
+            loaded = load_volumes(
+                self._project(), source, busybox_image(self.image_registry)
+            )
+        except HandoffError as error:
+            console.error(str(error), markup=False)
+            raise typer.Exit(1) from error
+        console.echo(
+            f"loaded volumes {', '.join(loaded)} from {source}", highlight=False
+        )
 
     @command()
     def publish_site(
