@@ -15,3 +15,7 @@ Blocked by: None (can start immediately)
 - [x] `bake e2e` and the e2e test pass unchanged; `ENV=n bake up` still names `n`'s buckets.
 - [x] The env-selection tests run through `bake` (root) and through each leaf's own tests.
 - [x] `bake lint`, `bake test` and `bake foreach test` pass.
+
+## Comments
+
+- The site leaf has no Python tests of its own (its `bake test` runs the TypeScript tests), so its env selection tests live in the root's `tests/test_site_leaf.py`, beside its other bakefile tests. The object store leaf's are in its own `tests/test_env.py`.
