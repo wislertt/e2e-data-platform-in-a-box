@@ -1,8 +1,6 @@
 import { defineConfig } from "astro/config"
 
-import { basePath } from "./src/base-path.ts"
-
+// the site leaf's `build` passes the base path as `--base`
 export default defineConfig({
-    base: basePath(process.env.ENV ?? "d"),
     output: "static",
 })

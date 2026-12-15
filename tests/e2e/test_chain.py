@@ -85,4 +85,6 @@ def test_two_logical_dates_grow_the_page_and_a_rerun_keeps_it() -> None:
         link for link in built_page().links if not re.match(r"[a-z]+:", link)
     ]
     assert local_links
-    assert all(link.startswith("/d/") for link in local_links), local_links
+    assert all(
+        link.startswith("/e2e-data-platform-in-a-box/d/") for link in local_links
+    ), local_links

@@ -40,3 +40,27 @@ def test_an_unknown_env_is_refused_at_load_naming_d_n_and_p(env: str) -> None:
     code, output = run_bake("-C", "consumer/site", "-n", "lint", env={"ENV": env})
     assert code != 0
     assert "Available envs: ['d', 'n', 'p']" in output, output
+
+
+@pytest.mark.parametrize(
+    ("env", "base"), [("p", "/prefix/"), ("n", "/prefix/n/"), ("d", "/prefix/d/")]
+)
+def test_build_hands_astro_site_base_prefix_plus_the_env_folder(
+    tmp_path: Path, env: str, base: str
+) -> None:
+    aws_config = tmp_path / "config"
+    aws_config.write_text(
+        "[default]\naws_access_key_id = a\naws_secret_access_key = b\nregion = r\n"
+    )
+    code, output = run_bake(
+        *["-C", "consumer/site", "-n", "build", "--exp-bucket", "exp"],
+        *["--s3-endpoint", "http://x", "--network", "none"],
+        *["--out", str(tmp_path / "out")],
+        env={
+            "ENV": env,
+            "SITE_BASE_PREFIX": "/prefix/",
+            "AWS_CONFIG_FILE": str(aws_config),
+        },
+    )
+    assert code == 0, output
+    assert f"npm run build -- --base {base} " in output, output

@@ -1,6 +1,7 @@
 import configparser
 import json
 import os
+import shlex
 import shutil
 import tempfile
 import uuid
@@ -54,18 +55,27 @@ def store_keys(aws_config: Path) -> dict[str, str]:
 class BaseSiteBakebook(EnvBakebook[GcpLandingZoneEnv]):
     image_registry: str = ""
     site_folder: str
+    # the root passes the Pages prefix; "/" serves the folders at the host's root
+    site_base_prefix: str = "/"
+
+    def _site_base(self) -> str:
+        """The path the site is served under: the prefix, then this env's folder when it has one."""
+        folder = f"{self.site_folder}/" if self.site_folder else ""
+        return f"{self.site_base_prefix.rstrip('/')}/{folder}"
 
     def _node(
         self,
         script: str,
         env: dict[str, str],
+        args: tuple[str, ...] = (),
         network: str | None = None,
         out: Path | None = None,
     ) -> None:
         """Run an npm script in the pinned Node image, on a copy of the leaf installed with `npm ci`."""
         NPM_CACHE.mkdir(exist_ok=True)
         mounts = ["-v", f"{LEAF}:/src:ro", "-v", f"{NPM_CACHE}:/npm-cache"]
-        shell = f"{COPIED_SOURCE} && npm run {script}"
+        script_args = f" -- {shlex.join(args)}" if args else ""
+        shell = f"{COPIED_SOURCE} && npm run {script}{script_args}"
         if out is not None:
             mounts += ["-v", f"{out}:/out"]
             shell += " && cp -R dist/. /out/"
@@ -116,17 +126,17 @@ class BaseSiteBakebook(EnvBakebook[GcpLandingZoneEnv]):
         network: NetworkOption,
         out: Annotated[Path, typer.Option(help="The folder to build the site into")],
     ) -> None:
-        """Build the page from the export under ENV's base path, into `--out`, replacing what is there."""
+        """Build the page from the export under SITE_BASE_PREFIX plus ENV's folder, into `--out`, replacing what is there."""
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
         env = {
             **self._keys(),
             "S3_ENDPOINT": s3_endpoint,
             "EXP_BUCKET": exp_bucket,
-            "ENV": str(self.env),
             "ASTRO_TELEMETRY_DISABLED": "1",
         }
-        self._node("build", env, network=network, out=out)
+        base = ("--base", self._site_base())
+        self._node("build", env, args=base, network=network, out=out)
         console.echo(f"built the site in {out}", highlight=False)
 
     @command()
