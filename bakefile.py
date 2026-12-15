@@ -200,17 +200,20 @@ class BaseRootBakebook(
         self,
         site: Annotated[Path, typer.Option(help="The built site to publish")],
     ) -> None:
-        """Replace ENV's folder on origin's gh-pages branch with the built site."""
-        if self._env() == "p":
-            console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
-            raise typer.Exit(1)
+        """Replace ENV's folder on origin's gh-pages branch with the built site; `p`'s is the root, which keeps the other envs' folders."""
         try:
-            commit = publish(Path(__file__).parent, site, folder=self.env)
+            commit = publish(
+                Path(__file__).parent,
+                site,
+                folder=self.site_folder,
+                keep=[b.site_folder for b in Root.all() if b.site_folder],
+            )
         except RuntimeError as error:
             console.error(str(error), markup=False)
             raise typer.Exit(1) from error
+        target = f"{self.site_folder}/" if self.site_folder else "the root"
         console.echo(
-            f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
+            f"published {site} to gh-pages {target} as {commit}", highlight=False
         )
 
     def _env(self) -> Env:
