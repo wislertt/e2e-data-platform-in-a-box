@@ -21,6 +21,7 @@ ENTRY_WORKFLOWS = {
     "pr-unlock.yml",
 }
 ZERV = "wislertt/zerv/.github/workflows/"
+ENVS = ["d", "n", "p"]
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -110,7 +111,6 @@ def test_ci_runs_the_e2e_chain_in_one_arm_job_with_no_secrets_and_publishes_noth
     assert "secrets" not in caller
     assert "secrets." not in (WORKFLOWS / "e2e.yml").read_text()
     assert job["runs-on"] == "ubuntu-24.04-arm"
-    # the deploy builds its own site in its last stage
     assert steps_using(job, "upload-artifact") == []
 
 
@@ -130,9 +130,6 @@ def test_ci_reads_the_deploy_labels_when_it_runs() -> None:
     assert job["with"]["prefix"] == "deploy-"
     # without it the check falls back to the labels frozen in the event
     assert job["permissions"]["pull-requests"] == "read"
-
-
-ENVS = ["d", "n", "p"]
 
 
 @pytest.mark.parametrize("env", ENVS)
@@ -314,11 +311,9 @@ def test_only_a_main_deploy_releases_the_lock_whatever_happened_before() -> None
     release = jobs["release-lock"]
 
     assert release["uses"] == f"{ZERV}shared-unlock.yml@{zerv_pin()}"
-    # publish needs every job before it, so a skip anywhere still reaches here
     assert needs_of(release) == {"publish"}
     assert release["if"] == "${{ always() && inputs.release_lock }}"
     assert release["with"]["key"] == "${{ inputs.env }}"
-    # never release a lock another owner holds, as when this deploy failed to take it
     assert release["with"]["key_owner"] == "${{ inputs.lock_owner }}"
     assert release["with"]["fail_if_owner_mismatch"] is False
 
@@ -400,7 +395,7 @@ def test_each_stage_is_one_arm_job_that_hands_its_volumes_to_the_next() -> None:
         else:
             assert names[index - 1] in needs_of(job)
             assert downloads == [
-                f"state-${{{{ inputs.env }}}}-{Stage(list(Stage)[index - 1]).value}"
+                f"state-${{{{ inputs.env }}}}-{list(Stage)[index - 1].value}"
             ]
             assert "bake handoff load --from" in runs
 

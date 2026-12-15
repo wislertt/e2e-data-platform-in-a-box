@@ -41,7 +41,6 @@ def origin_redirect(tmp_path: Path, remote: Path) -> dict[str, str]:
         "GIT_CONFIG_KEY_1": f"url.{remote}.pushInsteadOf",
         "GIT_CONFIG_VALUE_1": url,
     }
-    # never let a test push to the real origin
     pushes_to = git("remote", "get-url", "--push", "origin", env=env).strip()
     assert pushes_to == str(remote), pushes_to
     return env

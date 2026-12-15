@@ -44,7 +44,6 @@ jobs:
             key: ${{ inputs.env }}
             key_owner: ${{ inputs.lock_owner }}
             job_name: lock-${{ inputs.env }}
-            # fail at once, naming the holder, instead of queueing behind another PR
             wait_for_lock_timeout_in_sec: 0
 
     stage-2-batch:

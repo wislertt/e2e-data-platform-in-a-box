@@ -16,7 +16,7 @@ Blocked by: 01
 
 ## Comments
 
-- The archives are `<volume>.tar`, one per volume labelled with the core's Compose project, keyed by the volume's name in its Compose file; `load` recreates each as `<project>_<volume>`. The tar runs in a BusyBox image pinned in the root `images.yaml`.
+- The archives are `<volume>.tar`, one per volume labelled with the core's Compose project, keyed by the volume's name in its Compose file; `load` recreates each under the name Compose gives it, recorded in `volumes.json` by `save`. The tar runs in a BusyBox image pinned in the root `images.yaml`.
 - `handoff save` refuses a folder that is not empty, and `handoff load` refuses a folder with no archives, so a wrong path never wipes the volumes.
 - `load` refuses while the project has any container, running or stopped: `docker volume rm` fails on a volume a stopped container still holds.
 - No test seam covers a second volume (the spec's seams have one store volume). Checked by hand: a labelled `pg-data` volume in a throwaway project went through `save`, removal and `load` with its file intact.

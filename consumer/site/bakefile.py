@@ -1,6 +1,7 @@
 import configparser
 import json
 import os
+import posixpath
 import shlex
 import shutil
 import tempfile
@@ -55,13 +56,11 @@ def store_keys(aws_config: Path) -> dict[str, str]:
 class BaseSiteBakebook(EnvBakebook[GcpLandingZoneEnv]):
     image_registry: str = ""
     site_folder: str
-    # the root passes the Pages prefix; "/" serves the folders at the host's root
     site_base_prefix: str = "/"
 
     def _site_base(self) -> str:
-        """The path the site is served under: the prefix, then this env's folder when it has one."""
-        folder = f"{self.site_folder}/" if self.site_folder else ""
-        return f"{self.site_base_prefix.rstrip('/')}/{folder}"
+        """The path the site is served under: the prefix, then this env's folder, ending in `/`."""
+        return posixpath.join(self.site_base_prefix, self.site_folder, "")
 
     def _node(
         self,

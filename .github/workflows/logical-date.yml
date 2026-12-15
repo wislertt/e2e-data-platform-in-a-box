@@ -21,7 +21,6 @@ jobs:
         outputs:
             logical_date: ${{ steps.yesterday.outputs.logical_date }}
         steps:
-            # a deploy's one wall clock read; every stage gets the date as input
             - name: yesterday
               id: yesterday
               run: echo "logical_date=$(date -u -d yesterday +%F)" >> "$GITHUB_OUTPUT"

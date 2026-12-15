@@ -385,9 +385,9 @@ Everything a stage writes ends up as files in a few Docker volumes:
 
 Locally `bake e2e` without a stage moves nothing: the volumes stay on disk between stages. To carry them to another job or machine, two root commands work the same locally and in CI, with `bakelib_next.handoff`:
 
-- `bake handoff save --to DIR` runs `bake down` (no `--volumes`), then writes one `<volume>.tar` per Docker volume labelled with the core's Compose project into `DIR`, which must be absent or empty. Services are always stopped (or dumped) before their files are copied, so the copy is consistent.
+- `bake handoff save --to DIR` runs `bake down` (no `--volumes`), then writes one `<volume>.tar` per Docker volume labelled with the core's Compose project, and a `volumes.json` with each volume's name, into `DIR`, which must be absent or empty. The handoff stops or dumps every service before it copies the service's files, so the copy is consistent.
 - `bake handoff load --from DIR` refuses while the project has any container, running or stopped, then replaces the project's volumes with the archives in `DIR`. The next `bake e2e <stage>` starts the core on top of them.
-- The archive is named by the Compose volume key, not the project, so save and load may run under different project names. A new volume in the core joins the handoff with no change to it. The tar runs in the BusyBox image pinned in the root `images.yaml`.
+- The archive is named by the Compose volume key, not the project, so save and load may run under different project names. `load` restores each volume under the name Compose gives it: the saved name when the Compose file sets `name:`, else `<project>_<volume>` for the loading project. A new volume in the core joins the handoff with no change to it. The tar runs in the BusyBox image pinned in the root `images.yaml`.
 
 In CI each stage job of a deploy loads the previous stage's artifact, runs its stage, saves and uploads its own (see "Environments and CI"). Kafka, Flink checkpoints and OpenSearch are not carried: each finishes inside its own stage.
 

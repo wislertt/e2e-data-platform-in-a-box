@@ -28,7 +28,7 @@ class BranchMovedError(RuntimeError):
 def publish(repo: Path, built: Path, folder: str, keep: Collection[str] = ()) -> str:
     """Replace `folder` on origin's pages branch with `built`, as one new orphan commit; return its sha.
 
-    An empty `folder` is the root: everything goes but the top-level folders in `keep`.
+    Everything in `folder` goes but the folders in `keep`, so a publish to the root (an empty `folder`) can keep other folders.
 
     The push leases the commit it read, so another deploy that moved the branch in between is retried, not lost.
     """
@@ -61,18 +61,17 @@ def _commit_with_folder(
         pages.mkdir()
         if read_head:
             _extract(repo, read_head, pages)
-        if folder:
-            shutil.rmtree(pages / folder, ignore_errors=True)
-        else:
-            _clear_root(pages, keep)
-        shutil.copytree(built, pages / folder, dirs_exist_ok=True)
+        target = pages / folder
+        target.mkdir(exist_ok=True)
+        _clear(target, keep)
+        shutil.copytree(built, target, dirs_exist_ok=True)
         # Astro writes `_astro/`, which Jekyll would drop
         (pages / ".nojekyll").touch()
-        return _orphan_commit(repo, pages, Path(tmp) / "index", folder or "root")
+        return _orphan_commit(repo, pages, Path(tmp) / "index", f"/{folder}")
 
 
-def _clear_root(pages: Path, keep: Collection[str]) -> None:
-    for path in pages.iterdir():
+def _clear(target: Path, keep: Collection[str]) -> None:
+    for path in target.iterdir():
         if path.name in keep:
             continue
         if path.is_dir():
@@ -102,11 +101,11 @@ def _extract(repo: Path, commit: str, into: Path) -> None:
     archive.unlink()
 
 
-def _orphan_commit(repo: Path, pages: Path, index: Path, folder: str) -> str:
+def _orphan_commit(repo: Path, pages: Path, index: Path, path: str) -> str:
     worktree = {"GIT_INDEX_FILE": str(index), "GIT_WORK_TREE": str(pages)}
     _git(repo, "add", "--all", "--force", ".", env=worktree, cwd=pages)
     tree = _git(repo, "write-tree", env=worktree).strip()
-    return _git(repo, "commit-tree", tree, "-m", f"deploy {folder}", env=BOT).strip()
+    return _git(repo, "commit-tree", tree, "-m", f"deploy {path}", env=BOT).strip()
 
 
 def _git(

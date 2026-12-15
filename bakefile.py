@@ -89,6 +89,16 @@ def core_started_if_down(
         down()
 
 
+@contextmanager
+def exit_on_error[E: Exception](error_type: type[E]) -> Generator[None]:
+    """Turn an `error_type` raised inside into its message on stderr and exit code 1."""
+    try:
+        yield
+    except error_type as error:
+        console.error(str(error), markup=False)
+        raise typer.Exit(1) from error
+
+
 def busybox_image(registry: str) -> str:
     """The pinned BusyBox image under `registry`; an empty registry gives the upstream ref."""
     ref = yaml.safe_load(PIN_FILE.read_text())["images"]["busybox"]
@@ -214,13 +224,10 @@ class BaseRootBakebook(
     ) -> None:
         """Stop the core and write one archive per volume of its Compose project into `--to`."""
         self.down(volumes=False)
-        try:
+        with exit_on_error(HandoffError):
             saved = save_volumes(
                 self._project(), to, busybox_image(self.image_registry)
             )
-        except HandoffError as error:
-            console.error(str(error), markup=False)
-            raise typer.Exit(1) from error
         console.echo(f"saved volumes {', '.join(saved)} to {to}", highlight=False)
 
     @command(group_name="handoff", name="load")
@@ -232,13 +239,10 @@ class BaseRootBakebook(
         ],
     ) -> None:
         """Replace the stopped core's volumes with the archives in `--from`; refuse while the core is running."""
-        try:
+        with exit_on_error(HandoffError):
             loaded = load_volumes(
                 self._project(), source, busybox_image(self.image_registry)
             )
-        except HandoffError as error:
-            console.error(str(error), markup=False)
-            raise typer.Exit(1) from error
         console.echo(
             f"loaded volumes {', '.join(loaded)} from {source}", highlight=False
         )
@@ -249,19 +253,16 @@ class BaseRootBakebook(
         site: Annotated[Path, typer.Option(help="The built site to publish")],
     ) -> None:
         """Replace ENV's folder on origin's gh-pages branch with the built site; `p`'s is the root, which keeps the other envs' folders."""
-        try:
+        with exit_on_error(RuntimeError):
             commit = publish(
                 Path(__file__).parent,
                 site,
                 folder=self.site_folder,
-                keep=[b.site_folder for b in Root.all() if b.site_folder],
+                keep=[b.site_folder for b in Root.all()],
             )
-        except RuntimeError as error:
-            console.error(str(error), markup=False)
-            raise typer.Exit(1) from error
-        target = f"{self.site_folder}/" if self.site_folder else "the root"
         console.echo(
-            f"published {site} to gh-pages {target} as {commit}", highlight=False
+            f"published {site} to gh-pages {self.site_folder or 'the root'} as {commit}",
+            highlight=False,
         )
 
     def _env(self) -> Env:
