@@ -1,0 +1,29 @@
+# Every secret is optional; to use your own, export its env var or set it in a gitignored fnox.local.toml.
+
+# TODO: before PR 10 merges, replace this placeholder with the ID of the owner's Bitwarden project `ci`
+[providers.bw-ci]
+type = "bitwarden-sm"
+project_id = "00000000-0000-0000-0000-000000000000"
+
+# TODO: before PR 10 merges, replace this placeholder with the ID of the Bitwarden project of the `p` Environment
+[providers.bw-p]
+type = "bitwarden-sm"
+project_id = "00000000-0000-0000-0000-000000000000"
+
+[secrets.DOCKERHUB_USERNAME]
+description = "Docker Hub login for the image mirror, only if anonymous pulls are ever rate-limited"
+provider = "bw-ci"
+value = "sc-p-dockerhub-wislertt-username"
+if_missing = "ignore"
+
+[secrets.DOCKERHUB_TOKEN]
+description = "Docker Hub token for the image mirror, only if anonymous pulls are ever rate-limited"
+provider = "bw-ci"
+value = "sc-p-dockerhub-wislertt-token"
+if_missing = "ignore"
+
+[secrets.ANTHROPIC_API_KEY]
+description = "Claude baseline of P4's Text-to-SQL eval, run only by manual dispatch in the p Environment"
+provider = "bw-p"
+value = "sc-p-anthropic-api-key"
+if_missing = "ignore"
