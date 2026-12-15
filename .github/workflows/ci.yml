@@ -77,9 +77,39 @@ jobs:
         with:
             prefix: "deploy-"
 
+    logical-date:
+        uses: $/.github/workflows/logical-date.yml
+
     deploy-d:
-        needs: [e2e, check-deploy-env-labels]
+        needs: [e2e, check-deploy-env-labels, logical-date]
         if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-d'] != null }}
         permissions:
-            contents: write # the deploy job pushes the gh-pages branch
-        uses: $/.github/workflows/deploy.yml
+            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: d
+            logical_date: ${{ needs.logical-date.outputs.logical_date }}
+            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge
+
+    deploy-n:
+        needs: [e2e, check-deploy-env-labels, logical-date]
+        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-n'] != null }}
+        permissions:
+            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: n
+            logical_date: ${{ needs.logical-date.outputs.logical_date }}
+            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge
+
+    deploy-p:
+        needs: [e2e, check-deploy-env-labels, logical-date]
+        if: ${{ fromJson(needs.check-deploy-env-labels.outputs.labels)['deploy-p'] != null }}
+        permissions:
+            contents: write # the lock job pushes the lock branch and the publish job pushes gh-pages
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: p
+            logical_date: ${{ needs.logical-date.outputs.logical_date }}
+            lock_owner: refs/pull/${{ github.event.pull_request.number }}/merge
+            require_approval: true

@@ -1,10 +1,11 @@
-"""Publish a built site into one folder of a GitHub Pages branch, kept as one orphan commit."""
+"""Publish a built site into one folder, or the root, of a GitHub Pages branch, kept as one orphan commit."""
 
 import os
 import shutil
 import subprocess
 import tarfile
 import tempfile
+from collections.abc import Collection
 from pathlib import Path
 
 REMOTE = "origin"
@@ -24,14 +25,16 @@ class BranchMovedError(RuntimeError):
     """Another deploy moved the pages branch between fetch and push, on every attempt."""
 
 
-def publish(repo: Path, built: Path, folder: str) -> str:
+def publish(repo: Path, built: Path, folder: str, keep: Collection[str] = ()) -> str:
     """Replace `folder` on origin's pages branch with `built`, as one new orphan commit; return its sha.
+
+    Everything in `folder` goes but the folders in `keep`, so a publish to the root (an empty `folder`) can keep other folders.
 
     The push leases the commit it read, so another deploy that moved the branch in between is retried, not lost.
     """
     for _ in range(ATTEMPTS):
         read_head = _fetch(repo)
-        commit = _commit_with_folder(repo, read_head, built, folder)
+        commit = _commit_with_folder(repo, read_head, built, folder, keep)
         pushed = subprocess.run(
             ["git", "--git-dir", str(_git_dir(repo)), "push", "--quiet"]
             + [f"--force-with-lease=refs/heads/{BRANCH}:{read_head}", REMOTE]
@@ -50,17 +53,31 @@ def publish(repo: Path, built: Path, folder: str) -> str:
     )
 
 
-def _commit_with_folder(repo: Path, read_head: str, built: Path, folder: str) -> str:
+def _commit_with_folder(
+    repo: Path, read_head: str, built: Path, folder: str, keep: Collection[str]
+) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         pages = Path(tmp) / "pages"
         pages.mkdir()
         if read_head:
             _extract(repo, read_head, pages)
-        shutil.rmtree(pages / folder, ignore_errors=True)
-        shutil.copytree(built, pages / folder)
+        target = pages / folder
+        target.mkdir(exist_ok=True)
+        _clear(target, keep)
+        shutil.copytree(built, target, dirs_exist_ok=True)
         # Astro writes `_astro/`, which Jekyll would drop
         (pages / ".nojekyll").touch()
-        return _orphan_commit(repo, pages, Path(tmp) / "index", folder)
+        return _orphan_commit(repo, pages, Path(tmp) / "index", f"/{folder}")
+
+
+def _clear(target: Path, keep: Collection[str]) -> None:
+    for path in target.iterdir():
+        if path.name in keep:
+            continue
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
 
 def _remote_head(repo: Path) -> str:
@@ -84,11 +101,11 @@ def _extract(repo: Path, commit: str, into: Path) -> None:
     archive.unlink()
 
 
-def _orphan_commit(repo: Path, pages: Path, index: Path, folder: str) -> str:
+def _orphan_commit(repo: Path, pages: Path, index: Path, path: str) -> str:
     worktree = {"GIT_INDEX_FILE": str(index), "GIT_WORK_TREE": str(pages)}
     _git(repo, "add", "--all", "--force", ".", env=worktree, cwd=pages)
     tree = _git(repo, "write-tree", env=worktree).strip()
-    return _git(repo, "commit-tree", tree, "-m", f"deploy {folder}", env=BOT).strip()
+    return _git(repo, "commit-tree", tree, "-m", f"deploy {path}", env=BOT).strip()
 
 
 def _git(

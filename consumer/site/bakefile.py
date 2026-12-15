@@ -1,15 +1,18 @@
 import configparser
 import json
 import os
+import posixpath
+import shlex
 import shutil
 import tempfile
 import uuid
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import typer
 import yaml
-from bake import Bakebook, command, console, spawn_env
+from bake import command, console, spawn_env
+from bakelib import EnvBakebook, EnvBakebooks, GcpLandingZoneEnv
 
 LEAF = Path(__file__).parent
 OBJECT_STORE_LEAF = LEAF.parents[1] / "undercurrents" / "platform" / "object-store"
@@ -50,21 +53,28 @@ def store_keys(aws_config: Path) -> dict[str, str]:
     }
 
 
-class SiteBakebook(Bakebook):
+class BaseSiteBakebook(EnvBakebook[GcpLandingZoneEnv]):
     image_registry: str = ""
-    env: Literal["d", "n", "p"] = "d"
+    site_folder: str
+    site_base_prefix: str = "/"
+
+    def _site_base(self) -> str:
+        """The path the site is served under: the prefix, then this env's folder, ending in `/`."""
+        return posixpath.join(self.site_base_prefix, self.site_folder, "")
 
     def _node(
         self,
         script: str,
         env: dict[str, str],
+        args: tuple[str, ...] = (),
         network: str | None = None,
         out: Path | None = None,
     ) -> None:
         """Run an npm script in the pinned Node image, on a copy of the leaf installed with `npm ci`."""
         NPM_CACHE.mkdir(exist_ok=True)
         mounts = ["-v", f"{LEAF}:/src:ro", "-v", f"{NPM_CACHE}:/npm-cache"]
-        shell = f"{COPIED_SOURCE} && npm run {script}"
+        script_args = f" -- {shlex.join(args)}" if args else ""
+        shell = f"{COPIED_SOURCE} && npm run {script}{script_args}"
         if out is not None:
             mounts += ["-v", f"{out}:/out"]
             shell += " && cp -R dist/. /out/"
@@ -115,17 +125,17 @@ class SiteBakebook(Bakebook):
         network: NetworkOption,
         out: Annotated[Path, typer.Option(help="The folder to build the site into")],
     ) -> None:
-        """Build the page from the export under ENV's base path, into `--out`, replacing what is there."""
+        """Build the page from the export under SITE_BASE_PREFIX plus ENV's folder, into `--out`, replacing what is there."""
         shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True)
         env = {
             **self._keys(),
             "S3_ENDPOINT": s3_endpoint,
             "EXP_BUCKET": exp_bucket,
-            "ENV": self.env,
             "ASTRO_TELEMETRY_DISABLED": "1",
         }
-        self._node("build", env, network=network, out=out)
+        base = ("--base", self._site_base())
+        self._node("build", env, args=base, network=network, out=out)
         console.echo(f"built the site in {out}", highlight=False)
 
     @command()
@@ -159,4 +169,25 @@ class SiteBakebook(Bakebook):
             shutil.rmtree(aws_config.parent, ignore_errors=True)
 
 
-bakebook = SiteBakebook()
+class SiteD(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("d")
+    site_folder: str = "d"
+
+
+class SiteN(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("n")
+    site_folder: str = "n"
+
+
+class SiteP(BaseSiteBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("p")
+    site_folder: str = ""
+
+
+class Site(EnvBakebooks[BaseSiteBakebook]):
+    d: BaseSiteBakebook = SiteD()
+    n: BaseSiteBakebook = SiteN()
+    p: BaseSiteBakebook = SiteP()
+
+
+bakebook = Site.get()

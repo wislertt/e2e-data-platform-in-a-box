@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Unpack
 
 import typer
+import yaml
 from bake import (
     Step,
     SteppedOptions,
@@ -18,7 +19,10 @@ from bake import (
 )
 from bakelib import (
     CiStep,
+    EnvBakebook,
+    EnvBakebooks,
     ForeachCommand,
+    GcpLandingZoneEnv,
     LintStep,
     LintSteps,
     LocalMarkdownTrackerFactory,
@@ -32,6 +36,7 @@ from bakelib import (
 )
 from bakelib.bakebooks.meta.bakebook import _ForeachOptions
 from bakelib.spaces.github_actions import ZERV_FLOW
+from bakelib_next.handoff import HandoffError, load_volumes, save_volumes
 from bakelib_next.pages import publish
 from object_store import (
     DEFAULT_OBJECT_STORE,
@@ -40,6 +45,7 @@ from object_store import (
     Env,
     aws_config_path,
     current_project,
+    env_code,
     get_store,
     project_down_command,
     project_network,
@@ -54,6 +60,7 @@ CORE_LEAVES = [OBJECT_STORE_LEAF]
 BATCH_INGEST_LEAF = Path("producer/1-ingestion/batch-ingest")
 SITE_LEAF = Path("consumer/site")
 JOB_LEAVES = [BATCH_INGEST_LEAF, SITE_LEAF]
+PIN_FILE = Path(__file__).parent / "images.yaml"
 
 
 class Stage(StrEnum):
@@ -82,12 +89,29 @@ def core_started_if_down(
         down()
 
 
+@contextmanager
+def exit_on_error[E: Exception](error_type: type[E]) -> Generator[None]:
+    """Turn an `error_type` raised inside into its message on stderr and exit code 1."""
+    try:
+        yield
+    except error_type as error:
+        console.error(str(error), markup=False)
+        raise typer.Exit(1) from error
+
+
+def busybox_image(registry: str) -> str:
+    """The pinned BusyBox image under `registry`; an empty registry gives the upstream ref."""
+    ref = yaml.safe_load(PIN_FILE.read_text())["images"]["busybox"]
+    return f"{registry}/{ref}" if registry else ref
+
+
 def built_site_dir(project: str) -> Path:
     """Where `5-site` builds the page, one folder per Compose project so two worktrees never share one."""
     return Path(__file__).parent / SITE_LEAF / "build" / project
 
 
-class RootBakebook(
+class BaseRootBakebook(
+    EnvBakebook[GcpLandingZoneEnv],
     ZervFlowFactory,
     PythonSpace,
     MetaBakebook,
@@ -99,10 +123,13 @@ class RootBakebook(
 ):
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
-    env: Env = "d"
+    site_folder: str
+    # GitHub Pages serves the repo under its name; a custom domain would make it "/"
+    site_base_prefix: str = "/e2e-data-platform-in-a-box/"
     compose_project_name: str = ""
     object_store: str = DEFAULT_OBJECT_STORE
     local_aws_config: str = ""
+    image_registry: str = ""
 
     @stepped_command(help="Start the core of the platform and wait until it is healthy")
     def up(self, **_: Unpack[SteppedOptions]) -> Steps[Step]:
@@ -154,7 +181,7 @@ class RootBakebook(
         self, stage: Stage, day: date, loaded_at: datetime, project: str
     ) -> None:
         config = load_platform_config()
-        raw_bucket = bucket_name(self.env, Bucket("raw"), config)
+        raw_bucket = bucket_name(self._env(), Bucket("raw"), config)
         match stage:
             case Stage.batch:
                 compose = Compose(project, get_store(self.object_store))
@@ -173,7 +200,7 @@ class RootBakebook(
             case Stage.site:
                 export_location = [
                     "--exp-bucket",
-                    bucket_name(self.env, Bucket("exp", "site"), config),
+                    bucket_name(self._env(), Bucket("exp", "site"), config),
                     "--s3-endpoint",
                     IN_NETWORK_S3_ENDPOINT,
                     "--network",
@@ -190,27 +217,60 @@ class RootBakebook(
                     str(built_site_dir(project)),
                 )
 
+    @command(group_name="handoff", name="save")
+    def handoff_save(
+        self,
+        to: Annotated[Path, typer.Option(help="An empty or new folder to save into")],
+    ) -> None:
+        """Stop the core and write one archive per volume of its Compose project into `--to`."""
+        self.down(volumes=False)
+        with exit_on_error(HandoffError):
+            saved = save_volumes(
+                self._project(), to, busybox_image(self.image_registry)
+            )
+        console.echo(f"saved volumes {', '.join(saved)} to {to}", highlight=False)
+
+    @command(group_name="handoff", name="load")
+    def handoff_load(
+        self,
+        source: Annotated[
+            Path,
+            typer.Option("--from", help="The folder `bake handoff save` wrote"),
+        ],
+    ) -> None:
+        """Replace the stopped core's volumes with the archives in `--from`; refuse while the core is running."""
+        with exit_on_error(HandoffError):
+            loaded = load_volumes(
+                self._project(), source, busybox_image(self.image_registry)
+            )
+        console.echo(
+            f"loaded volumes {', '.join(loaded)} from {source}", highlight=False
+        )
+
     @command()
     def publish_site(
         self,
         site: Annotated[Path, typer.Option(help="The built site to publish")],
     ) -> None:
-        """Replace ENV's folder on origin's gh-pages branch with the built site."""
-        if self.env == "p":
-            console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
-            raise typer.Exit(1)
-        try:
-            commit = publish(Path(__file__).parent, site, folder=self.env)
-        except RuntimeError as error:
-            console.error(str(error), markup=False)
-            raise typer.Exit(1) from error
+        """Replace ENV's folder on origin's gh-pages branch with the built site; `p`'s is the root, which keeps the other envs' folders."""
+        with exit_on_error(RuntimeError):
+            commit = publish(
+                Path(__file__).parent,
+                site,
+                folder=self.site_folder,
+                keep=[b.site_folder for b in Root.all()],
+            )
         console.echo(
-            f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
+            f"published {site} to gh-pages {self.site_folder or 'the root'} as {commit}",
+            highlight=False,
         )
+
+    def _env(self) -> Env:
+        return env_code(self.env)
 
     def _project(self) -> str:
         return current_project(
-            self.env, Path(__file__).parent, self.compose_project_name
+            self._env(), Path(__file__).parent, self.compose_project_name
         )
 
     @command()
@@ -238,13 +298,15 @@ class RootBakebook(
     def _run_leaf(self, leaf: Path, *args: str) -> None:
         self._sync_leaf(leaf)
         aws_config = str(aws_config_path(Path(__file__).parent, self.local_aws_config))
+        site = {"SITE_BASE_PREFIX": self.site_base_prefix} if leaf == SITE_LEAF else {}
         self.ctx.run(
             ["bake", "-C", str(leaf), *args],
             env=spawn_env(leaf, prepend_venv=True)
             | {
                 "AWS_CONFIG_FILE": aws_config,
                 "AWS_SHARED_CREDENTIALS_FILE": aws_config,
-            },
+            }
+            | site,
         )
 
     def test(self, durations: params.DurationsOption = None) -> None:
@@ -280,7 +342,32 @@ class RootBakebook(
         return steps
 
 
-bakebook = RootBakebook(
-    sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
-    foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
-)
+def root_bakebook[B: BaseRootBakebook](cls: type[B]) -> B:
+    return cls(
+        sub_bakebooks=list(map(str, CORE_LEAVES + JOB_LEAVES)),
+        foreach_commands={"lint": ForeachCommand(), "test": ForeachCommand()},
+    )
+
+
+class RootD(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("d")
+    site_folder: str = "d"
+
+
+class RootN(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("n")
+    site_folder: str = "n"
+
+
+class RootP(BaseRootBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("p")
+    site_folder: str = ""
+
+
+class Root(EnvBakebooks[BaseRootBakebook]):
+    d: BaseRootBakebook = root_bakebook(RootD)
+    n: BaseRootBakebook = root_bakebook(RootN)
+    p: BaseRootBakebook = root_bakebook(RootP)
+
+
+bakebook = Root.get()

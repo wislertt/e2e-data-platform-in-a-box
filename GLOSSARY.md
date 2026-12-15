@@ -87,6 +87,10 @@ A logical date whose audit failed, so it is not published; consumers keep the pr
 An isolated copy of the platform with its own data, where code runs at one step on its way to production: development, a production-like candidate, or production itself.
 _Avoid_: stage (a stage is a group of services in one run)
 
+**Environment lock**:
+A claim one change holds on an environment, so no other change deploys to it until the claim is released.
+_Avoid_: env lock, deploy lock
+
 **Sensitive data boundary**:
 The line inside which real customer data may live. Production and any environment holding an unmasked copy of it sit inside; every other environment holds only masked data.
 

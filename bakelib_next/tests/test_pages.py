@@ -104,6 +104,56 @@ def test_a_redeploy_replaces_only_its_folder_and_keeps_one_orphan_commit(
     assert git(remote, "show", "main:README.md") == "code\n"
 
 
+def test_publishing_to_the_root_replaces_it_and_keeps_the_kept_folders(
+    tmp_path: Path, repo: Path, remote: Path
+) -> None:
+    publish(repo, site(tmp_path, "d", {"index.html": "d1"}), folder="d")
+    publish(repo, site(tmp_path, "n", {"index.html": "n1"}), folder="n")
+    publish(
+        repo,
+        site(tmp_path, "p1", {"index.html": "p1", "gone.html": "p", "old/a.js": "a"}),
+        folder="",
+        keep=("d", "n"),
+    )
+
+    publish(
+        repo,
+        site(tmp_path, "p2", {"index.html": "p2", "_astro/app.js": "js"}),
+        folder="",
+        keep=("d", "n"),
+    )
+
+    assert pages_files(remote) == {
+        ".nojekyll": "",
+        "index.html": "p2",
+        "_astro/app.js": "js",
+        "d/index.html": "d1",
+        "n/index.html": "n1",
+    }
+    assert pages_commits(remote) == 1
+
+
+def test_publishing_to_a_folder_keeps_the_root(
+    tmp_path: Path, repo: Path, remote: Path
+) -> None:
+    publish(
+        repo,
+        site(tmp_path, "p", {"index.html": "p1", "_astro/app.js": "js"}),
+        folder="",
+        keep=("d", "n"),
+    )
+
+    publish(repo, site(tmp_path, "d", {"index.html": "d1"}), folder="d")
+
+    assert pages_files(remote) == {
+        ".nojekyll": "",
+        "index.html": "p1",
+        "_astro/app.js": "js",
+        "d/index.html": "d1",
+    }
+    assert pages_commits(remote) == 1
+
+
 def move_branch_before_push(
     tmp_path: Path, repo: Path, remote: Path, times: int
 ) -> None:

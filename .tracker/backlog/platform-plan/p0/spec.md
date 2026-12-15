@@ -16,7 +16,8 @@ One seed per PR in `prs/`. Each adds about one component, pins only the images i
 | 02 Docs (merged)         | README, architecture, ADRs, glossary, site research    | the plan reads in the repo                       | 01                 |
 | 03 Object store (merged) | RustFS, the component shape, the leaf's pin file       | the object store's tests pass                    | 01                 |
 | 16 Walking skeleton      | stub stages 2 and 5, `bake e2e`, e2e in CI, Pages      | `deploy-d` publishes the page under `/d/`        | 03                 |
-| 10 Deploy                | env set, settings task, locks, one job per stage       | `deploy-d` deploys `d`; `main` deploys all three | 16                 |
+| 10 Deploy                | env bakebooks, env locks, one job per stage, handoff   | `deploy-d` deploys `d`; `main` deploys all three | 16                 |
+| 18 GitHub settings       | the settings task in `bakelib_next`, with a dry run    | a second run changes nothing                     | 10                 |
 | 11 State store           | `local` and `github-release` backends                  | `p` resumes from yesterday                       | 10                 |
 | 15 Daily schedule        | daily `p` run on `main`'s code                         | a dispatch advances `p` and publishes the site   | 11                 |
 | 12 Image upkeep          | GHCR mirror, Renovate, archived-repo check             | Renovate opens a bump PR, the mirror copies it   | 03                 |
@@ -165,7 +166,7 @@ Repo
 - CI follows one pattern: only `ci.yml` (pull requests) and `cd.yml` (push to `main`, dispatch, schedules) start work, plus `semantic-pull-request.yml` and `security.yml`; every other workflow is `workflow_call` only. CI cancels a superseded run; CD never cancels.
 - Branch model: `main` holds milestones only. `develop` branches from `main`; features branch from `develop` and squash-merge into it. At the P0 cut line, `develop` squash-merges into `main` (first real release `v0.1.0`), is deleted and recreated from `main`.
 - Root bakebook uses bakefile's Python Space, MetaBakebook, base Factory, local markdown tracker Factory, zerv flow Factory and managed workflows, pinned to bakefile 0.0.105 or later. The managed jobs keep `ubuntu-latest`; image-heavy jobs use `ubuntu-24.04-arm`.
-- Custom env set `d`, `n`, `p` with one Env Bakebook each; locally `ENV` defaults to `d` with the local state backend.
+- Env set `d`, `n`, `p` from bakelib's `GcpLandingZoneEnv` preset; the root and every leaf that reads `ENV` has one Env Bakebook per env (run-abc's shape); locally `ENV` defaults to `d` with the local state backend.
 
 `bakelib_next`
 
@@ -211,7 +212,7 @@ Dependency health and secrets
 
 - Renovate: digests in batched weekly PRs, the runner label through its `github-runners` datasource, `abandonments:recommended` on.
 - Weekly archived-repo check over the upstream repos behind every leaf's pin file, opening a `.tracker/` issue per finding.
-- No secrets in P0. One file lists every future secret by name and purpose (optional Docker Hub token, Claude key in P4), read as environment variables: the seam for bakefile's backlog item "Secrets from one source: Bitwarden".
+- No secrets in P0. A committed `fnox.toml` lists every future secret by name and purpose (optional Docker Hub login, Claude key in P4), each optional and pointing at the owner's Bitwarden through bakefile's shipped fnox support; code reads them only as env vars, and a cloner plugs in their own through env vars or a gitignored `fnox.local.toml`. GitHub only ever holds seed secrets.
 
 ## Testing Decisions
 
@@ -230,7 +231,7 @@ Dependency health and secrets
 - Flink in the version matrix (checked at P2 start).
 - A tested backup for any component other than the object store (decided at each phase's start).
 - Fixtures and the determinism test (P1 and P3).
-- Secrets management through Bitwarden (bakefile backlog item).
+- Reading any secret through Bitwarden in CI (bakefile ships it; wired when a job first reads a secret).
 - The history rewrite (revisit at the end of P4).
 - Measuring stages 1, 3 and 4, and pinning their images (each phase measures its own stage when it builds it).
 

@@ -66,3 +66,23 @@ jobs:
 
     foreach-test:
         uses: $/.github/workflows/foreach-test.yml
+
+    logical-date:
+        uses: $/.github/workflows/logical-date.yml
+
+    deploy:
+        needs: logical-date
+        # workflow_dispatch can name any branch; only main deploys
+        if: ${{ github.ref == 'refs/heads/main' }}
+        strategy:
+            fail-fast: false
+            matrix:
+                env: [d, n, p]
+        permissions:
+            contents: write # the lock jobs push and delete the lock branch and the publish job pushes gh-pages
+        uses: $/.github/workflows/deploy-env.yml
+        with:
+            env: ${{ matrix.env }}
+            logical_date: ${{ needs.logical-date.outputs.logical_date }}
+            lock_owner: ${{ github.sha }}
+            release_lock: true

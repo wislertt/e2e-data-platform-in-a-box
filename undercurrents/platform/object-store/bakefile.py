@@ -3,7 +3,7 @@ from pathlib import Path
 
 import typer
 from bake import command, console
-from bakelib import PythonSpace
+from bakelib import EnvBakebook, EnvBakebooks, GcpLandingZoneEnv, PythonSpace
 
 from object_store import (
     DEFAULT_OBJECT_STORE,
@@ -12,6 +12,7 @@ from object_store import (
     Env,
     aws_config_path,
     current_project,
+    env_code,
     get_store,
     project_network,
     write_aws_config,
@@ -21,16 +22,18 @@ from object_store.images import write_env
 from object_store.naming import platform_buckets
 
 
-class ObjectStoreBakebook(PythonSpace):
-    env: Env = "d"
+class BaseObjectStoreBakebook(EnvBakebook[GcpLandingZoneEnv], PythonSpace):
     object_store: str = DEFAULT_OBJECT_STORE
     image_registry: str = ""
     compose_project_name: str = ""
     local_aws_config: str = ""
 
+    def _env(self) -> Env:
+        return env_code(self.env)
+
     def _compose(self) -> Compose:
         project = current_project(
-            self.env, Path(__file__).parent, self.compose_project_name
+            self._env(), Path(__file__).parent, self.compose_project_name
         )
         try:
             store = get_store(self.object_store)
@@ -53,7 +56,7 @@ class ObjectStoreBakebook(PythonSpace):
         )
         # TODO: PR 04 moves bucket creation to Terraform core
         created = create_buckets(
-            s3_client(compose.store, s3_address), platform_buckets(self.env)
+            s3_client(compose.store, s3_address), platform_buckets(self._env())
         )
         for name in created:
             console.echo(f"created bucket {name}", highlight=False)
@@ -88,4 +91,22 @@ class ObjectStoreBakebook(PythonSpace):
         self.ctx.run(compose.down_command(volumes), env=compose.env())
 
 
-bakebook = ObjectStoreBakebook()
+class ObjectStoreD(BaseObjectStoreBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("d")
+
+
+class ObjectStoreN(BaseObjectStoreBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("n")
+
+
+class ObjectStoreP(BaseObjectStoreBakebook):
+    env: GcpLandingZoneEnv = GcpLandingZoneEnv("p")
+
+
+class ObjectStoreLeaf(EnvBakebooks[BaseObjectStoreBakebook]):
+    d: BaseObjectStoreBakebook = ObjectStoreD()
+    n: BaseObjectStoreBakebook = ObjectStoreN()
+    p: BaseObjectStoreBakebook = ObjectStoreP()
+
+
+bakebook = ObjectStoreLeaf.get()

@@ -19,9 +19,9 @@ PROJECT = os.environ.get("E2E_COMPOSE_PROJECT") or f"dpbox-test-{uuid.uuid4().he
 AWS_CONFIG = Path(tempfile.mkdtemp(prefix="dpbox-test-aws-")) / "config"
 
 
-def bake(*args: str) -> None:
-    """Run root `bake` in this test's own Compose project and AWS config, and require it to pass."""
-    code, output = run_bake(
+def bake_result(*args: str) -> tuple[int, str]:
+    """Run root `bake` in this test's own Compose project and AWS config; return its exit code and output."""
+    return run_bake(
         *args,
         env={
             "ENV": "d",
@@ -29,6 +29,11 @@ def bake(*args: str) -> None:
             "LOCAL_AWS_CONFIG": str(AWS_CONFIG),
         },
     )
+
+
+def bake(*args: str) -> None:
+    """`bake_result`, required to pass."""
+    code, output = bake_result(*args)
     assert code == 0, f"bake {' '.join(args)} failed:\n{output}"
 
 
@@ -85,4 +90,38 @@ def test_two_logical_dates_grow_the_page_and_a_rerun_keeps_it() -> None:
         link for link in built_page().links if not re.match(r"[a-z]+:", link)
     ]
     assert local_links
-    assert all(link.startswith("/d/") for link in local_links), local_links
+    assert all(
+        link.startswith("/e2e-data-platform-in-a-box/d/") for link in local_links
+    ), local_links
+
+
+@pytest.mark.usefixtures("project_stopped_afterwards")
+def test_a_stage_starts_from_the_volumes_the_stage_before_it_saved() -> None:
+    saved = AWS_CONFIG.parent / "handoff"
+    bake("down", "--volumes")
+    bake("e2e", "--logical-date", "2026-01-01")
+    bake("e2e", "2-batch", "--logical-date", "2026-01-02")
+
+    bake("handoff", "save", "--to", str(saved))
+    bake("down", "--volumes")
+    bake("handoff", "load", "--from", str(saved))
+    bake("e2e", "5-site", "--logical-date", "2026-01-02")
+
+    assert row_count_and_last_logical_date() == ("2", "2026-01-02")
+
+
+@pytest.mark.usefixtures("project_stopped_afterwards")
+def test_handoff_load_refuses_while_the_core_runs_and_leaves_its_volumes() -> None:
+    saved = AWS_CONFIG.parent / "handoff-one-date"
+    bake("down", "--volumes")
+    bake("e2e", "2-batch", "--logical-date", "2026-01-01")
+    bake("handoff", "save", "--to", str(saved))
+    bake("up")
+    bake("e2e", "2-batch", "--logical-date", "2026-01-02")
+
+    code, output = bake_result("handoff", "load", "--from", str(saved))
+
+    assert code != 0
+    assert "bake down" in output
+    bake("e2e", "5-site", "--logical-date", "2026-01-02")
+    assert row_count_and_last_logical_date() == ("2", "2026-01-02")
