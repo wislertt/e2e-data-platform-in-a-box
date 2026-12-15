@@ -1,6 +1,6 @@
 # 03: Publishing `p` to the root
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 01
 
@@ -8,7 +8,7 @@ Blocked by: 01
 
 **Acceptance:**
 
-- [ ] Publishing to the root replaces it and keeps `d/`, `n/` and `.nojekyll`, in one orphan commit (Pages publisher tests).
-- [ ] Publishing to `d/` keeps the root.
-- [ ] `ENV=p bake publish-site --site DIR` publishes to the root; `ENV=d` to `d/` (root `publish-site` test against a bare remote).
-- [ ] `bake lint`, `bake test` and `bake foreach test` pass.
+- [x] Publishing to the root replaces it and keeps `d/`, `n/` and `.nojekyll`, in one orphan commit (Pages publisher tests).
+- [x] Publishing to `d/` keeps the root.
+- [x] `ENV=p bake publish-site --site DIR` publishes to the root; `ENV=d` to `d/` (root `publish-site` test against a bare remote).
+- [x] `bake lint`, `bake test` and `bake foreach test` pass.

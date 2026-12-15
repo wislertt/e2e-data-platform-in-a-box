@@ -114,6 +114,8 @@ class BaseRootBakebook(
     bake_manage_content = True
     zerv_flow = ZERV_FLOW
     site_folder: str
+    # GitHub Pages serves the repo under its name; a custom domain would make it "/"
+    site_base_prefix: str = "/e2e-data-platform-in-a-box/"
     compose_project_name: str = ""
     object_store: str = DEFAULT_OBJECT_STORE
     local_aws_config: str = ""
@@ -246,17 +248,20 @@ class BaseRootBakebook(
         self,
         site: Annotated[Path, typer.Option(help="The built site to publish")],
     ) -> None:
-        """Replace ENV's folder on origin's gh-pages branch with the built site."""
-        if self._env() == "p":
-            console.error("publishing p to the root of gh-pages arrives in P0 PR 10")
-            raise typer.Exit(1)
+        """Replace ENV's folder on origin's gh-pages branch with the built site; `p`'s is the root, which keeps the other envs' folders."""
         try:
-            commit = publish(Path(__file__).parent, site, folder=self.env)
+            commit = publish(
+                Path(__file__).parent,
+                site,
+                folder=self.site_folder,
+                keep=[b.site_folder for b in Root.all() if b.site_folder],
+            )
         except RuntimeError as error:
             console.error(str(error), markup=False)
             raise typer.Exit(1) from error
+        target = f"{self.site_folder}/" if self.site_folder else "the root"
         console.echo(
-            f"published {site} to gh-pages/{self.env}/ as {commit}", highlight=False
+            f"published {site} to gh-pages {target} as {commit}", highlight=False
         )
 
     def _env(self) -> Env:
@@ -292,13 +297,15 @@ class BaseRootBakebook(
     def _run_leaf(self, leaf: Path, *args: str) -> None:
         self._sync_leaf(leaf)
         aws_config = str(aws_config_path(Path(__file__).parent, self.local_aws_config))
+        site = {"SITE_BASE_PREFIX": self.site_base_prefix} if leaf == SITE_LEAF else {}
         self.ctx.run(
             ["bake", "-C", str(leaf), *args],
             env=spawn_env(leaf, prepend_venv=True)
             | {
                 "AWS_CONFIG_FILE": aws_config,
                 "AWS_SHARED_CREDENTIALS_FILE": aws_config,
-            },
+            }
+            | site,
         )
 
     def test(self, durations: params.DurationsOption = None) -> None:
