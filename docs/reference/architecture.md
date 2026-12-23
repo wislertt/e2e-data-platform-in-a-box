@@ -322,7 +322,7 @@ The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root comma
 - `e2e [STAGE] --logical-date YYYY-MM-DD` runs one logical date through the stages (see "Running end to end").
 - `handoff save --to DIR` and `handoff load --from DIR` carry the core's volumes between stage jobs (see "Handoff between stages").
 - `publish-site --site DIR` publishes a built site to `ENV`'s `site_folder` of `origin`'s `gh-pages` branch with `bakelib_next.pages` (see "Environments and CI"); `p`'s folder is the root.
-- Planned root commands: `github-settings` (PR 18), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- Planned root commands: `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -487,7 +487,7 @@ Every deploy is a staged run of one logical date into one environment, ending in
 - `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so a new label takes effect on the next push or a rerun of the PR's CI. Every push to a labelled PR redeploys.
 - Every deploy step is safe to interrupt and to repeat: the lock is owned by the PR or the commit, publishing is one leased push, and artifacts are written whole.
 - Jobs with `contents: write`: `lock`, `publish` and `release-lock` in `deploy-env.yml`, their callers in `ci.yml` and `cd.yml`, and `pr-unlock.yml`'s `unlock`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs.
-- Until PR 18's settings task, the `deploy-` labels, the `d`, `n` and `p` GitHub Environments, the `p-approval` Environment with its required reviewer, and Pages serving from the `gh-pages` branch are set up by hand.
+- Until PR 18, the `deploy-` labels, the `d`, `n` and `p` GitHub Environments, the `p-approval` Environment with its required reviewer, and Pages serving from the `gh-pages` branch are set up by hand.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
@@ -505,7 +505,7 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The envi
 - A per-environment value is a field, not a branch on the env: `site_folder` (`d`, `n`, or empty for `p`) on the root and the site leaf so far, and P1's scale and refresh kind next. `GcpLandingZoneEnv("d") == "d"` is false, so code that needs the plain code uses `str(env)`, as `object_store.env_code` does for the naming functions.
 - Pages uses the `gh-pages` branch deploy mode so `d/` and `n/` can live beside the root.
 - `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16; the root for `p` from PR 10), called by the root `bake publish-site`.
-- GitHub settings (labels, rulesets, Pages mode, the `d`, `n`, `p` and `p-approval` environments, the reviewer on `p-approval`) come from an idempotent `bake github-settings` task (PR 18) with `gh` and a dry run, kept in `bakelib_next/`.
+- PR 18 turns the GitHub settings into code. Labels, merge settings and rulesets come from bakefile's `GitHubSettingsSpace`. PR 18 builds only what that Space does not cover: Pages mode, the `d`, `n`, `p` and `p-approval` environments, and the reviewer on `p-approval`.
 
 ### Branches and deploys
 
