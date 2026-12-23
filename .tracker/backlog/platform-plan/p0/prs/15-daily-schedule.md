@@ -21,4 +21,4 @@ Blocked by: 11
 
 **To grill:**
 
-- `main` holds only PR 01 until the milestone, so the schedule has nothing to run before PR 17; whether it stays off until then, or an earlier milestone cuts the CI/CD track to `main`.
+- `main` holds only the initial commit's README until the milestone, so the schedule has nothing to run before PR 17, the first milestone; whether it stays off until then.

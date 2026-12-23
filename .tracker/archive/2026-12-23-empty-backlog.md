@@ -1,0 +1,3 @@
+- **Automated checks**: `bake lint` passes when a commit deletes a debrief under `.tracker/backlog/`, a folder no retro reads; that dropped the unread debrief of PR 01, now in `.tracker/archive/2026-12-12-skeleton.md`.
+- **Human correction**: a first version of this branch deleted `.tracker/backlog/platform-plan/`; the maintainer wants the P0 spec and the seeds of open PRs to stay in the backlog, with only the public roadmap in `docs/reference/roadmap.md` (**Navigation**).
+- **Read**: `docs/agents/steering.md`, `docs/agents/debrief.md`, `docs/agents/issue-tracker.md`, `docs/reference/bake.md`, `docs/reference/architecture.md`, `docs/reference/roadmap.md`, `.tracker/backlog/platform-plan/p0/spec.md`, `CODING_STANDARDS.md`

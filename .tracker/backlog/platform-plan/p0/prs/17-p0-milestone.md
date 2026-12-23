@@ -12,6 +12,10 @@ Blocked by: 09, 12, 13, 14, 15
 
 - The P0 milestone: `develop` squash-merges into `main` (first real release `v0.1.0`), is deleted and recreated from `main`.
 
+**Decided:**
+
+- No earlier, smaller `v0.1.0` milestone: the P0 plan stays as written (2026-12-23).
+
 **Acceptance:**
 
 - [ ] The cut line holds: the hello site deployed to `d`, `n` and `p` from a staged run with state carried between two runs.

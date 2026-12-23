@@ -20,3 +20,7 @@ Blocked by: 10
 - [ ] Two `p` runs on consecutive logical dates show 2 rows on the root site.
 - [ ] The `state` release keeps exactly the last 3 assets; rollback restores an older one and the next run continues from it.
 - [ ] Push, pull, reset and rollback are tested against the local backend.
+
+**To grill:**
+
+- Port from `backup/p0-foundations`: `bakelib_next/src/bakelib_next/state_store.py`, `undercurrents/platform/core/state_volumes.py`, and their tests `bakelib_next/tests/test_state_store.py` and `tests/e2e/test_p_state.py`.

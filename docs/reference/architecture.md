@@ -2,7 +2,7 @@
 
 What exists today comes from four PRs. P0 PR 01 built the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next`. P0 PR 03 built the object store with its pinned images, started and stopped by `bake up` and `bake down`. P0 PR 16 built the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, the site leaf's export and page, `bake e2e` with stages `2-batch` and `5-site`, and the e2e CI job. P0 PR 10 built the deploys: one Env Bakebook per environment, the site under the repo's Pages prefix, `bake handoff save` and `load`, the staged deploy of `d`, `n` and `p` under the environment lock from a PR label or a push to `main`, and the secrets list in `fnox.toml`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
-How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
+How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](roadmap.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
 ## Constraints
 
@@ -306,7 +306,7 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
     - Eval with and without OpenMetadata context (descriptions, glossary, PII tags; PII columns never shown to the model).
     - Scores published on the site.
 - MCP: a Python MCP server over metrics, lineage and freshness, plus OpenMetadata's built-in MCP server.
-- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is one of the roadmap's [open questions](../../.tracker/backlog/platform-plan/notes.md#open-questions).
+- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is still open ([ADR 0002](../adr/0002-airflow-for-platform-flyte-for-ml.md)).
 - Real-time scoring: the Go service calls a Python scoring service at payment time, which reads online features from Redis. The site shows scoring latency. Cut line if P4 runs long: offline only.
 - The site compares Flink rules and the ML model against true fraud labels.
 
@@ -322,7 +322,7 @@ The root bakebook and `bakelib_next/` exist (P0 PR 01), and so do the root comma
 - `e2e [STAGE] --logical-date YYYY-MM-DD` runs one logical date through the stages (see "Running end to end").
 - `handoff save --to DIR` and `handoff load --from DIR` carry the core's volumes between stage jobs (see "Handoff between stages").
 - `publish-site --site DIR` publishes a built site to `ENV`'s `site_folder` of `origin`'s `gh-pages` branch with `bakelib_next.pages` (see "Environments and CI"); `p`'s folder is the root.
-- Planned root commands: `github-settings` (PR 18), `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
+- Planned root commands: `state` (PR 11), `check-archived-repos` (PR 12), `measure` (PR 14), `fixtures` (P1), `dlq` (P2).
 - `bakelib_next/`: code meant to port to bakefile's `bakelib`, under five rules:
     1. Generic only: nothing project-specific hard-coded (no `pay`, env codes or repo names); everything comes in as parameters.
     2. Imports only `bake`, `bakelib` and its own dependencies, never this repo's code. This is a convention that review keeps; no lint check enforces it.
@@ -432,7 +432,7 @@ Built in P0 PR 16 (the input) and PR 11 (catching up); the Airflow mapping in P1
 - Each run processes one logical date, loaded incrementally and idempotently: a rerun of the same logical date leaves the same rows.
 - The logical date is an input to the run, never read from the wall clock. The simulated date is the real date, because the ECB publishes only on real TARGET business days.
 - A missed logical date is caught up on the next run, one day at a time.
-- Airflow mapping (P1): the DAG uses a daily-interval timetable (`CronDataIntervalTimetable`, or `CronTriggerTimetable(..., interval=timedelta(days=1))`) and passes the date of its `data_interval_start` as the logical date. In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval: the run at 00:00 on 14 December then has both set to 14 December, the run day, not the day of data. With a daily interval, that run's `data_interval_start` is 13 December. The roadmap's P1 check (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
+- Airflow mapping (P1): the DAG uses a daily-interval timetable (`CronDataIntervalTimetable`, or `CronTriggerTimetable(..., interval=timedelta(days=1))`) and passes the date of its `data_interval_start` as the logical date. In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval: the run at 00:00 on 14 December then has both set to 14 December, the run day, not the day of data. With a daily interval, that run's `data_interval_start` is 13 December. A check at the start of P1 (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
 
 ### State between runs
 
@@ -452,7 +452,7 @@ Built in P0 PR 03 (the object store's pin file, its env file and the Renovate co
 - Each leaf's tests run a guard over the leaf's own folder: it fails on a Compose service with a hard-coded image or an `IMAGE_*` variable the leaf's pin file does not define. The pin code lives inline in the object store leaf until a second component needs it (PR 05), when it moves to shared code; until then no guard covers a Compose file outside a leaf that has the code.
 - A mirror job copies each image, all architectures, to public GHCR with `crane copy`, keeping the upstream path and digest. It pulls from Docker Hub anonymously and only for digests not yet on GHCR, so a Renovate bump is a handful of pulls, well under the 100 per 6 hours. It collects the pins from every leaf's pin file, and runs when a pin file changes and weekly. Every other job pulls from GHCR with `GITHUB_TOKEN`; a pulled upstream tag or a Docker Hub limit cannot break the daily run.
 - The images total more than the 10 GB Actions cache, so each job pulls only its own stage's images, after a step that deletes the runner's preinstalled toolchains.
-- Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs (lint) stay on `ubuntu-latest`.
+- Image-heavy jobs run on `ubuntu-24.04-arm`, pinned (same architecture as the Mac, 46 GB free before cleanup). `ubuntu-latest` is 26.04 with Docker 29, whose containerd image store roughly doubles image disk; moving to 26.04 needs the storage driver set. Light jobs stay on x86: lint is pinned to `ubuntu-26.04`, and `test.yml`'s Linux leg uses `ubuntu-latest`.
 - Renovate bumps digests and patch tags in one batched weekly PR against `develop` (a custom regex manager over every leaf's pin file, in the bake-managed `.github/renovate.json5`) and the runner label (its `github-runners` datasource). A minor or major tag waits for a tick on the Dependency Dashboard, since it can break the proven version matrix. `bake update` owns every other version, so Renovate's other managers are off.
 - Dead dependencies: Renovate's `abandonments:recommended` preset lists packages with no release for a year, and a weekly `bake check-archived-repos` looks up the GitHub repo behind each upstream image and opens a `.tracker/` issue for each archived one. Renovate alone misses images outside Docker Hub, and a repo archived soon after its last release.
 
@@ -487,7 +487,7 @@ Every deploy is a staged run of one logical date into one environment, ending in
 - `ci.yml` does not run on label events. Its `check-deploy-env-labels` job reads the PR's `deploy-` labels when it runs, through zerv's `shared-check-pr-labels-with-prefix.yml`, so a new label takes effect on the next push or a rerun of the PR's CI. Every push to a labelled PR redeploys.
 - Every deploy step is safe to interrupt and to repeat: the lock is owned by the PR or the commit, publishing is one leased push, and artifacts are written whole.
 - Jobs with `contents: write`: `lock`, `publish` and `release-lock` in `deploy-env.yml`, their callers in `ci.yml` and `cd.yml`, and `pr-unlock.yml`'s `unlock`; bake's managed `tag-pre-release` (in `ci.yml`), `semantic-release` and `create-version-prefix-tags` (in `cd.yml`) keep theirs.
-- Until PR 18's settings task, the `deploy-` labels, the `d`, `n` and `p` GitHub Environments, the `p-approval` Environment with its required reviewer, and Pages serving from the `gh-pages` branch are set up by hand.
+- Until PR 18, the `deploy-` labels, the `d`, `n` and `p` GitHub Environments, the `p-approval` Environment with its required reviewer, and Pages serving from the `gh-pages` branch are set up by hand.
 
 Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The environment codes are `d`, `n` and `p`, not dev, staging and prod: `d` runs PR code, `n` the milestone candidate, and `p` is production, the public site.
 
@@ -505,7 +505,11 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The envi
 - A per-environment value is a field, not a branch on the env: `site_folder` (`d`, `n`, or empty for `p`) on the root and the site leaf so far, and P1's scale and refresh kind next. `GcpLandingZoneEnv("d") == "d"` is false, so code that needs the plain code uses `str(env)`, as `object_store.env_code` does for the naming functions.
 - Pages uses the `gh-pages` branch deploy mode so `d/` and `n/` can live beside the root.
 - `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16; the root for `p` from PR 10), called by the root `bake publish-site`.
-- GitHub settings (labels, rulesets, Pages mode, the `d`, `n`, `p` and `p-approval` environments, the reviewer on `p-approval`) come from an idempotent `bake github-settings` task (PR 18) with `gh` and a dry run, kept in `bakelib_next/`.
+- PR 18 moves bakefile to 0.0.132 or later and lists its `ZervFlowGitHubSettingsSpace`, which writes a settings file. The GitHub Settings app applies that file from `main`.
+    - bakefile fills in the merge settings and the labels its workflow jobs use. The `deploy-` labels are hand-written in the file's `labels` block.
+    - The `main` and `develop` rulesets with required checks are hand-written in its `rulesets` block. The Space's own rulesets apply only with deploy events, cover only the default branch and release tags, and cannot require checks.
+    - The `d`, `n`, `p` and `p-approval` environments and the reviewer on `p-approval` are hand-written in its `repo` block. The app deletes every environment the file leaves out, so the block also lists `github-pages`.
+    - PR 18 builds only Pages mode, which the app does not cover.
 
 ### Branches and deploys
 
@@ -566,7 +570,7 @@ The replicator and masker take two knobs, kept at demo scale:
 
 The pattern exists (P0 PR 01), and the deploy rows and `pr-unlock.yml` from P0 PR 10. The other rows below arrive with the PRs that build them.
 
-Only `ci.yml` (PR opened, pushed or reopened) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and `pr-unlock.yml`, which releases a PR's environment locks through zerv's `shared-pr-unlock.yml` when the PR closes or loses a `deploy-` label. CI cancels a superseded run, at any point of its deploy; CD never cancels. `ci.yml` has no `labeled` trigger, so adding a label never restarts CI: a label takes effect on the next push or a rerun of the PR's CI.
+Only `ci.yml` (PR opened, pushed or reopened, manual dispatch) and `cd.yml` (push to `main`, manual dispatch, schedules) start work; every other workflow is `workflow_call` only and runs as one of their jobs. The exceptions keep their own trigger: `semantic-pull-request.yml` (the PR title), `security.yml` (managed by bakefile) and `pr-unlock.yml`, which releases a PR's environment locks through zerv's `shared-pr-unlock.yml` when the PR closes or loses a `deploy-` label. CI cancels a superseded run, at any point of its deploy; CD never cancels. `ci.yml` has no `labeled` trigger, so adding a label never restarts CI: a label takes effect on the next push or a rerun of the PR's CI. A manual run of `ci.yml` has no PR and so no labels: it runs the checks, and tags and deploys nothing.
 
 | Trigger                                    | Runs                                                                                                                                                                                    |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -132,6 +132,16 @@ def test_ci_reads_the_deploy_labels_when_it_runs() -> None:
     assert job["permissions"]["pull-requests"] == "read"
 
 
+def test_a_manual_ci_run_passes_an_empty_label_list_to_both_label_checks() -> None:
+    jobs = load(WORKFLOWS / "ci.yml")["jobs"]
+
+    for name in ("check-pre-release", "check-deploy-env-labels"):
+        assert (
+            jobs[name]["with"]["labels"]
+            == "${{ !github.event.pull_request && '[]' || '' }}"
+        )
+
+
 @pytest.mark.parametrize("env", ENVS)
 def test_ci_deploys_an_env_only_with_its_label_and_only_after_e2e_passes(
     env: str,

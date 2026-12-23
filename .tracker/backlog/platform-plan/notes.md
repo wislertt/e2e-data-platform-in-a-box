@@ -1,20 +1,10 @@
-# e2e-data-platform-in-a-box: roadmap
+# e2e-data-platform-in-a-box: roadmap notes
 
 Status: needs-triage
 
-The one roadmap: phases and their cut lines, the history rewrite, stretch, the facts to check at each phase start, and the questions still open. Agreed in grilling sessions on 2026-12-11 and 2026-12-13.
+The history rewrite, the facts to check at each phase start, and the questions still open. The phases, their cut lines and the stretch list are in the [roadmap](../../../docs/reference/roadmap.md). Agreed in grilling sessions on 2026-12-11 and 2026-12-13.
 
-How the platform is built lives in the repo's own docs: [README](../../../README.md), [architecture](../../../docs/reference/architecture.md), [ADRs](../../../docs/adr/) and [glossary](../../../GLOSSARY.md). Each phase becomes a spec in `.tracker/active/` when it starts.
-
-## Phases
-
-Each phase ends green in CI and deployed, so the repo is a working portfolio piece if work stops after any phase. Each phase has a cut line: the minimum that counts as done. What is above the cut line and not done by then moves to the next phase or to stretch. Stretch starts only after P3.
-
-- **P0 Foundations:** planned PR by PR in [p0/spec.md](p0/spec.md), one seed per PR in `p0/prs/`. Cut line: the hello site deployed to `d`, `n` and `p` from a staged run with state carried between two runs.
-- **P1 Batch:** Go source and simulator, ECB through Spark into Iceberg on the object store and Polaris, Trino, dbt, Airflow, dbt layers `stg`, `int`, `dim`, `fact`, `mart` with SCD2 for card and merchant, FX conversion, site pages from `mart`, incremental logical dates, stage handoff and fixtures, replicator with `--scale` (`d` gets an unmasked sample until P3). Measure snapshot size and the `n` full-refresh time. Cut line: `fact.payment` with its dimensions and one `mart` table on the site, built daily from the chain.
-- **P2 Streaming:** Flink compatibility check (Flink 2.3 with Polaris and vended credentials) first, then Kafka, Debezium, schema registry, Flink SQL rules, Java card features, Java market connectors, DLQs, pipeline metrics on the site, `--rate` replay, stress run and scale page. Cut line: CDC through Flink rules into Iceberg with a DLQ; the market connector and stress run can slip.
-- **P3 Quality and governance:** datacontract-cli, GX plus write-audit-publish, dbt tests, OpenMetadata, OpenTelemetry and Grafana (Terraform-provisioned), scenario calendar, determinism test, data quality page, masker for `d` with the boundary test. Cut line: write-audit-publish with quarantined days, the data quality page, and the masker.
-- **P4 AI/ML:** model training, Feast, fraud model and real-time scoring, Evidently, embeddings, Text-to-SQL, MCP. Cut line: offline model scored against labels, plus Text-to-SQL eval on the site.
+How the platform is built lives in the repo's own docs: [README](../../../README.md), [architecture](../../../docs/reference/architecture.md), [ADRs](../../../docs/adr/) and [glossary](../../../GLOSSARY.md). Each phase becomes a spec in `.tracker/active/` when it starts; P0 is planned in [p0/spec.md](p0/spec.md), one seed per open PR in `p0/prs/`.
 
 ## History rewrite (after P4)
 
@@ -34,14 +24,6 @@ The repo is public from day one (free Actions and Pages). The early history will
 - Delete the old workflow runs. Delete merged branches.
 - Accepted: closed PRs keep their original commits (GitHub keeps PR refs), and any fork keeps the old history. `main`, tags and releases are clean.
 - After the rewrite, no more rewrites: squash merges only.
-
-## Stretch
-
-- ClickHouse for real-time OLAP
-- Delta output beside Iceberg (delta-rs)
-- Kubernetes with kind and Helm
-- Contribute to `apache/terraform-provider-polaris` (no release yet), then move the Polaris `bake` step to it
-- Market price charts, if the terms allow
 
 ## Facts to check at phase start
 

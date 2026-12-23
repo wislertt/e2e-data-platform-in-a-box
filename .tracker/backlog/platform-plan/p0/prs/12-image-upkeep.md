@@ -25,6 +25,7 @@ Blocked by: 03
 
 **To grill:**
 
+- Renovate reads its config from the default branch, and `.github/renovate.json5` is on `develop`, not yet on `main`. The bump PR in the acceptance list needs it there, while the P0 milestone (PR 17) waits for this PR.
 - Order: listed after the state store, but only blocked by PR 03; it moves earlier if Docker Hub limits bite.
 - Fact to check: GHCR packages pushed by the mirror can be made public from the workflow.
 - Port from `backup/p0-foundations`: `.github/workflows/mirror-images.yml`.

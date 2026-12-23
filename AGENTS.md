@@ -14,9 +14,9 @@ A batch and streaming data platform for payments that runs in local Docker and f
 
 - Read `CODING_STANDARDS.md` before writing code or reviewing a diff.
 - Read `docs/agents/steering.md` before editing a Steering file.
-
 - Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.
-- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.
+- Read `docs/reference/roadmap.md` before writing the spec of a phase.
+- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing the spec of a P0 PR.
 - Read `docs/reference/bake.md` before editing a `bakefile.py` or a managed file.
 
 ## Rules
@@ -29,8 +29,8 @@ A batch and streaming data platform for payments that runs in local Docker and f
 
 ## Agent skills
 
-- **Issue tracker**: markdown files in `.tracker/` (committed), not `.scratch/`. Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket.
+- **Issue tracker**: local markdown in `.tracker/`, committed. Read `docs/agents/issue-tracker.md` before reading or writing a spec or ticket.
 - **Triage labels**: canonical names, unchanged. Read `docs/agents/triage-labels.md` before labelling a ticket.
 - **Domain docs**: single-context. Read `docs/agents/domain.md` before naming a new class, command, option or step, or exploring code.
-- **Debrief**: write one after every Implement, Automated review and review-fix run, and every follow-up session that changes code on a spec's branch, before opening a PR or resolving a ticket. Read `docs/agents/debrief.md` before writing it.
-- **Retro**: read "Running a retro" in `docs/agents/steering.md` before a retro; it replaces a skill's own retro steps.
+- **Debrief**: every session that changes the repo writes one before it reports its work done, unless it has no fact to report. Read `docs/agents/debrief.md` before writing it.
+- **Retro**: read "Running a retro" in `docs/agents/steering.md` before a retro; it replaces steps 2 to 4 of the retro skill, so its step 1 (load `writing-for-agents`) still runs.
