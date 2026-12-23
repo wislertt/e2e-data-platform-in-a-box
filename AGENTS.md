@@ -16,7 +16,8 @@ A batch and streaming data platform for payments that runs in local Docker and f
 - Read `docs/agents/steering.md` before editing a Steering file.
 
 - Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.
-- Read `docs/reference/roadmap.md` before writing the spec of a phase or a P0 PR.
+- Read `docs/reference/roadmap.md` before writing the spec of a phase.
+- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing the spec of a P0 PR.
 - Read `docs/reference/bake.md` before editing a `bakefile.py` or a managed file.
 
 ## Rules

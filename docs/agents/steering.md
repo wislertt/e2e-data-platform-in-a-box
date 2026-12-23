@@ -73,9 +73,12 @@ Load: pushed (in every context), pointed (reached through a pointer), skill (loa
 | `docs/agents/issue-tracker.md`        | pointed | Explore, Implement, Retro                   | Navigation, Stale steering                                         |
 | `docs/agents/triage-labels.md`        | pointed | Explore                                     | Stale steering                                                     |
 
-| File                             | Load    | Read by            | Edit when                  |
-| -------------------------------- | ------- | ------------------ | -------------------------- |
-| `README.md`                      | pointed | Explore            | Navigation, Stale steering |
-| `docs/reference/architecture.md` | pointed | Explore, Implement | Navigation, Stale steering |
-| `docs/reference/bake.md`         | pointed | Implement          | Navigation, Stale steering |
-| `docs/reference/roadmap.md`      | pointed | Explore, Implement | Navigation, Stale steering |
+| File                                        | Load    | Read by            | Edit when                  |
+| ------------------------------------------- | ------- | ------------------ | -------------------------- |
+| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |
+| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |
+| `docs/reference/bake.md`                    | pointed | Implement          | Navigation, Stale steering |
+| `docs/reference/roadmap.md`                 | pointed | Explore, Implement | Navigation, Stale steering |
+| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |
+
+The one exception to "nothing outside it links into it": the P0 spec, which `AGENTS.md` points to.
