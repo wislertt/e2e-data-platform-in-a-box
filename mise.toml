@@ -6,9 +6,10 @@ AWS_SHARED_CREDENTIALS_FILE = "{{config_root}}/.aws/config"
 VIRTUAL_ENV = false
 
 [tools]
+arbitre = "latest"
 aws-cli = "latest"
-jactionlint = "latest"
 lychee = "latest"
+node = "lts"
 "npm:actions-up" = "latest"
 "npm:oxfmt" = "latest"
 "pipx:bakefile" = { version = "latest", extras = "locked" }

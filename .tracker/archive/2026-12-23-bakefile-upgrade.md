@@ -1,0 +1,5 @@
+- **Repeated work**: upgrading bakefile alone took these steps by hand: `uv lock --project <folder> --upgrade-package bakefile==<version>` in the root, `producer/1-ingestion/batch-ingest` and `undercurrents/platform/object-store`, `uv sync` in each, `bake setup-dev --no-tiers --include apply-migrations`, then `bake mc sync`; `bake update` would also upgrade every other package.
+- **Automated checks**: nothing keeps the three `uv.lock` files on one bakefile version; the root held 0.0.117 and both leaves 0.0.110.
+- **Automated checks**: `bake lint --all-tiers` runs no vulnerability scan, so `trivy-scan` in `.github/workflows/security.yml` is the first to report one, such as `domutils` 3.2.2 in `consumer/site/package-lock.json`.
+- **Automated checks**: `bake_ok` in `undercurrents/platform/object-store/tests/helpers.py` returns stdout and stderr joined, so any bake notice on stderr breaks the `json.loads` in `test_network_prints_the_network_and_the_s3_endpoint_containers_reach`; the notice about many cached uv script environments did, and `BAKE_SCRIPT_ENV_WARN_LIMIT=0` hides it.
+- **Read**: `docs/agents/debrief.md`, `docs/reference/bake.md`
