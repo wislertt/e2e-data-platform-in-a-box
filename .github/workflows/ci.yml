@@ -79,6 +79,8 @@ jobs:
         uses: wislertt/zerv/.github/workflows/shared-check-pr-labels-with-prefix.yml@e66bd5f1770ad7030c767a098da40011ac7f07f8 # v0.8.56
         with:
             prefix: "deploy-"
+            # a run without a pull request, such as a manual one, has no labels
+            labels: ${{ !github.event.pull_request && '[]' || '' }}
 
     logical-date:
         uses: $/.github/workflows/logical-date.yml
