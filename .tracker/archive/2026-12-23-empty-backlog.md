@@ -1,2 +1,2 @@
-- **Stale steering**: `docs/reference/architecture.md` still plans PR 18 as a `bake github-settings` task in `bakelib_next/`, while `docs/reference/roadmap.md` plans it on bakefile's `GitHubSettingsSpace`, which covers labels, merge settings and rulesets but not environments or Pages.
+- **Automated checks**: `bake lint` passes when a commit deletes a debrief under `.tracker/backlog/`, a folder no retro reads, so emptying the backlog dropped the unread debrief now in `.tracker/archive/2026-12-12-skeleton.md`.
 - **Read**: `docs/agents/steering.md`, `docs/agents/debrief.md`, `docs/agents/issue-tracker.md`, `docs/reference/bake.md`, `CODING_STANDARDS.md`

@@ -505,7 +505,11 @@ Conventions from bakefile and gcp-landing-zone (zerv shared workflows). The envi
 - A per-environment value is a field, not a branch on the env: `site_folder` (`d`, `n`, or empty for `p`) on the root and the site leaf so far, and P1's scale and refresh kind next. `GcpLandingZoneEnv("d") == "d"` is false, so code that needs the plain code uses `str(env)`, as `object_store.env_code` does for the naming functions.
 - Pages uses the `gh-pages` branch deploy mode so `d/` and `n/` can live beside the root.
 - `gh-pages` is one orphan commit. Each deploy replaces only its env's folder (the root for `p`, keeping `d/` and `n/`), writes `.nojekyll` (Jekyll would drop Astro's `_astro/`), and force-pushes that branch alone with a lease on the commit it read. When the push fails and the branch has moved, another deploy got in between, so it reads the branch again and retries, up to 3 attempts. The publisher is `bakelib_next/src/bakelib_next/pages.py` (P0 PR 16; the root for `p` from PR 10), called by the root `bake publish-site`.
-- PR 18 turns the GitHub settings into code. Labels, merge settings and rulesets come from bakefile's `GitHubSettingsSpace`. PR 18 builds only what that Space does not cover: Pages mode, the `d`, `n`, `p` and `p-approval` environments, and the reviewer on `p-approval`.
+- PR 18 moves bakefile to 0.0.132 or later and lists its `ZervFlowGitHubSettingsSpace`, which writes a settings file. The GitHub Settings app applies that file from `main`.
+    - bakefile fills in the merge settings and the labels its workflow jobs use. The `deploy-` labels are hand-written in the file's `labels` block.
+    - The `main` and `develop` rulesets with required checks are hand-written in its `rulesets` block. The Space's own rulesets apply only with deploy events, cover only the default branch and release tags, and cannot require checks.
+    - The `d`, `n`, `p` and `p-approval` environments and the reviewer on `p-approval` are hand-written in its `repo` block. The app deletes every environment the file leaves out, so the block also lists `github-pages`.
+    - PR 18 builds only Pages mode, which the app does not cover.
 
 ### Branches and deploys
 
