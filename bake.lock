@@ -72,9 +72,9 @@ hash = "sha256:7f3c74ca250ec46efbe027be47329fbe020db13957b4553ae29e7ef090598b46"
 
 [managed-content."AGENTS.md"]
 template = "bakelib.factories:agents.md"
-hash = "sha256:8408a5c133c8b1c32d3b150755480701a38660c42add5f93a2bebbe36253acb5"
+hash = "sha256:d7cc81c3db476394675517b444f818f25de6181ef25bc053a9fdd27f8ba7e971"
 editable.intro = "A batch and streaming data platform for payments that runs in local Docker and free GitHub Actions. The environments are `d`, `n` and `p` (not dev, staging, prod), chosen by `ENV`, which defaults to `d`.\n"
-editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n- Read `.tracker/backlog/platform-plan/p0/spec.md` before writing a P0 spec.\n- Read `docs/reference/bake.md` before editing a `bakefile.py` or a managed file.\n"
+editable.pointers = "- Read `docs/reference/architecture.md` before adding or changing a component, stage, bucket, table, topic or CI job.\n- Read `docs/reference/roadmap.md` before writing the spec of a phase or a P0 PR.\n- Read `docs/reference/bake.md` before editing a `bakefile.py` or a managed file.\n"
 editable.rules = "- Branch features from `develop` and open the PR against it at once; only milestone squash merges reach `main`.\n- Pass the logical date into a job as input; never read the wall clock in pipeline logic.\n- Reach a component only through its standard protocol (S3, Iceberg REST, Kafka, JDBC, OTLP); put product-specific calls in that component's adapter.\n- Name every bucket, namespace, table and export with a data prefix: `raw`, `int`, `stg`, `fact`, `dim` or `mart`, and `log` or `exp` outside the catalog.\n- Before you open a pull request, also run `bake foreach test`. It runs every leaf's tests and needs Docker running.\n"
 
 [managed-content."CODING_STANDARDS.md"]
@@ -117,8 +117,8 @@ hash = "sha256:1d7cb7ab244a1f73bd4d8a1478e85658d87ae7d6ea8bb2517994c17711684b1f"
 
 [managed-content."docs/agents/steering.md"]
 template = "bakelib.factories:steering.md"
-hash = "sha256:7e1b73718e27473f8cb1c18f456e680ad715abf78afe3424dded8225965e1910"
-editable.repo = "| File                                        | Load    | Read by            | Edit when                  |\n| ------------------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                                 | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md`            | pointed | Explore, Implement | Navigation, Stale steering |\n| `docs/reference/bake.md`                    | pointed | Implement          | Navigation, Stale steering |\n| `.tracker/backlog/platform-plan/p0/spec.md` | pointed | Explore, Implement | Navigation, Stale steering |\n\nThe one exception to \"nothing outside it links into it\": the roadmap `.tracker/backlog/platform-plan/notes.md`, linked from the README, the architecture and ADR 0002.\n"
+hash = "sha256:d9b544cb4819d78f871ca21261cc5d5a1e5d6b85602e7baa1239874b780f9ccc"
+editable.repo = "| File                             | Load    | Read by            | Edit when                  |\n| -------------------------------- | ------- | ------------------ | -------------------------- |\n| `README.md`                      | pointed | Explore            | Navigation, Stale steering |\n| `docs/reference/architecture.md` | pointed | Explore, Implement | Navigation, Stale steering |\n| `docs/reference/bake.md`         | pointed | Implement          | Navigation, Stale steering |\n| `docs/reference/roadmap.md`      | pointed | Explore, Implement | Navigation, Stale steering |\n"
 
 [managed-content."docs/agents/triage-labels.md"]
 template = "bakelib.factories.tracker:local-markdown-triage-labels.md"

@@ -2,7 +2,7 @@
 
 What exists today comes from four PRs. P0 PR 01 built the repo skeleton, with bake tooling, CI, the tracker and `bakelib_next`. P0 PR 03 built the object store with its pinned images, started and stopped by `bake up` and `bake down`. P0 PR 16 built the business unit config with the platform's buckets that `bake up` creates, the batch ingestion leaf's hello writer, the site leaf's export and page, `bake e2e` with stages `2-batch` and `5-site`, and the e2e CI job. P0 PR 10 built the deploys: one Env Bakebook per environment, the site under the repo's Pages prefix, `bake handoff save` and `load`, the staged deploy of `d`, `n` and `p` under the environment lock from a PR label or a push to `main`, and the secrets list in `fnox.toml`. Everything else on this page is the agreed design, not code yet; each section names the phase (P0 to P4) or the P0 PR that builds it.
 
-How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](../../.tracker/backlog/platform-plan/notes.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
+How the platform is built: each part, its role and the alternatives rejected for it. The [roadmap](roadmap.md) holds the phases and their cut lines, the [ADRs](../adr/) hold the reasons behind the decisions that are hard to reverse, and the [glossary](../../GLOSSARY.md) holds the domain terms. Planned `bake` commands below are design vocabulary: the PR that builds each one names it the same way.
 
 ## Constraints
 
@@ -306,7 +306,7 @@ Built in P4, except the Steering files, which exist (P0 PR 01).
     - Eval with and without OpenMetadata context (descriptions, glossary, PII tags; PII columns never shown to the model).
     - Scores published on the site.
 - MCP: a Python MCP server over metrics, lineage and freshness, plus OpenMetadata's built-in MCP server.
-- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is one of the roadmap's [open questions](../../.tracker/backlog/platform-plan/notes.md#open-questions).
+- ML: Flyte runs the fraud model (trained on Feast point-in-time features, scored against the simulator's labels), LanceDB embeddings, Evidently drift, and the Text-to-SQL evals. Whether Flyte stays is still open ([ADR 0002](../adr/0002-airflow-for-platform-flyte-for-ml.md)).
 - Real-time scoring: the Go service calls a Python scoring service at payment time, which reads online features from Redis. The site shows scoring latency. Cut line if P4 runs long: offline only.
 - The site compares Flink rules and the ML model against true fraud labels.
 
@@ -432,7 +432,7 @@ Built in P0 PR 16 (the input) and PR 11 (catching up); the Airflow mapping in P1
 - Each run processes one logical date, loaded incrementally and idempotently: a rerun of the same logical date leaves the same rows.
 - The logical date is an input to the run, never read from the wall clock. The simulated date is the real date, because the ECB publishes only on real TARGET business days.
 - A missed logical date is caught up on the next run, one day at a time.
-- Airflow mapping (P1): the DAG uses a daily-interval timetable (`CronDataIntervalTimetable`, or `CronTriggerTimetable(..., interval=timedelta(days=1))`) and passes the date of its `data_interval_start` as the logical date. In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval: the run at 00:00 on 14 December then has both set to 14 December, the run day, not the day of data. With a daily interval, that run's `data_interval_start` is 13 December. The roadmap's P1 check (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
+- Airflow mapping (P1): the DAG uses a daily-interval timetable (`CronDataIntervalTimetable`, or `CronTriggerTimetable(..., interval=timedelta(days=1))`) and passes the date of its `data_interval_start` as the logical date. In Airflow 3, `logical_date` always equals `data_interval_start`, and a bare `@daily` or cron string resolves to `CronTriggerTimetable` with a zero-width interval: the run at 00:00 on 14 December then has both set to 14 December, the run day, not the day of data. With a daily interval, that run's `data_interval_start` is 13 December. A check at the start of P1 (a run triggered at 00:00 on 14 December processes logical date 13 December) proves it.
 
 ### State between runs
 

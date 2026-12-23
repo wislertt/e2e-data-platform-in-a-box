@@ -17,7 +17,7 @@ The environments are `d`, `n` and `p`. `p` is the public site at the root and ke
 
 ## Phases
 
-Each phase ends green in CI and deployed. The [roadmap](.tracker/backlog/platform-plan/notes.md#phases) holds each phase's cut line.
+Each phase ends green in CI and deployed. The [roadmap](docs/reference/roadmap.md#phases) holds each phase's cut line.
 
 - **P0 Foundations**: the platform skeleton, a stub run that writes one row per day and shows it on the site, deploys to `d`, `n` and `p`, and `p`'s state carried between days.
 - **P1 Batch**: the Go service and simulator, ECB rates, dbt layers on Trino, Airflow.
